@@ -158,8 +158,9 @@ namespace CastReporting.Repositories
                     serializer.ReadObject(ms);
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                LogHelper.LogWarn($"Service check failed for {requestUrl}: {ex.GetType().Name} - {ex.Message}", ex);
                 return false;
             }
 

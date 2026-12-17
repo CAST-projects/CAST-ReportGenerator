@@ -18,6 +18,7 @@ using CastReporting.Domain;
 using CastReporting.Reporting.Atrributes;
 using CastReporting.Reporting.Builder.BlockProcessing;
 using CastReporting.Reporting.Core.Languages;
+using CastReporting.Reporting.Helper;
 using CastReporting.Reporting.ReportingModel;
 using System.Collections.Generic;
 using System.Linq;
@@ -47,6 +48,9 @@ namespace CastReporting.Reporting.Block.Table
                 Labels.Grade,
                 Labels.GradeEvolution
             });
+
+            bool displayCompliance = options.GetBoolOption("COMPLIANCE");
+            if (displayCompliance) rowData.Add(Labels.ComplianceScorePercent);
 
             int? metricId = options != null && options.ContainsKey("PAR") ? int.Parse(options["PAR"]) : (int?)null;
 
@@ -94,7 +98,8 @@ namespace CastReporting.Reporting.Block.Table
                             PreviousNbViolations = previousitem?.TotalFailed ?? -1,
                             Evolution = variationVal.HasValue && previousVal > 0 ? variationVal / previousVal : double.NaN,
                             Grade = item.Grade ?? double.NaN,
-                            GradeEvolution = variationGrade.HasValue && previousGrade > 0 ? variationGrade / previousGrade : double.NaN
+                            GradeEvolution = variationGrade.HasValue && previousGrade > 0 ? variationGrade / previousGrade : double.NaN,
+                            Compliance = item.Compliance
                         });
                     }
 
@@ -128,6 +133,10 @@ namespace CastReporting.Reporting.Block.Table
                                     , varRule.GradeEvolution.HasValue && !double.IsNaN(varRule.GradeEvolution.Value) ? FormatPercent(varRule.GradeEvolution.Value) : Constants.No_Value
                                }
                             );
+                        if (displayCompliance)
+                        {
+                            rowData.Add(varRule.Compliance.HasValue && !double.IsNaN(varRule.Compliance.Value) ? FormatPercent(varRule.Compliance.Value, false) : Constants.No_Value);
+                        }
                         rowCount++;
                     }
                 }
@@ -141,6 +150,7 @@ namespace CastReporting.Reporting.Block.Table
                         string.Empty,
                         string.Empty
                     });
+                    if (displayCompliance) rowData.Add(string.Empty);
                     rowCount = 1;
                 }
             }
@@ -150,7 +160,7 @@ namespace CastReporting.Reporting.Block.Table
                 HasRowHeaders = false,
                 HasColumnHeaders = true,
                 NbRows = rowCount + 1,
-                NbColumns = 7,
+                NbColumns = displayCompliance ? 8 : 7,
                 Data = rowData
             };
             return resultTable;
