@@ -63,6 +63,7 @@ namespace CastReporting.BLL.Computing
                 {
                     ruleViolationResult.TotalFailed = violationRatio.FailedChecks;
                     ruleViolationResult.TotalChecks = violationRatio.TotalChecks;
+                    ruleViolationResult.Compliance = violationRatio.Ratio;
                 }
 
                 resultByTechnicalCriterias.Add(ruleViolationResult);
