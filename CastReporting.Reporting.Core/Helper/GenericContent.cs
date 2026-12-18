@@ -463,14 +463,14 @@ namespace CastReporting.Reporting.Helper
                                     double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, string.Empty, compliance) : 0;
                                     if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.Evolution;
                                     double? evE = curValueE - prevValueE;
-                                    string evolValue = evE.Value.ToString(_metricFormat);
+                                    string evolValue = evE.HasValue ? evE.Value.ToString(_metricFormat) : (format ? Labels.NoData : "0");
                                     results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolValue);
                                     break;
                                 case "EVOL_PERCENT":
                                     double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, string.Empty, compliance);
                                     double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, string.Empty, compliance) : 0;
                                     if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.EvolutionPercent;
-                                    string evolPercentValue = FormatHelper.FormatPercent(curValue - prevValue);
+                                    string evolPercentValue = (curValue - prevValue).HasValue || format ? FormatHelper.FormatPercent(curValue - prevValue) : "0";
                                     results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolPercentValue);
                                     break;
                                 default:
@@ -726,14 +726,14 @@ namespace CastReporting.Reporting.Helper
                                         double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, string.Empty, compliance) : 0;
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.Evolution;
                                         double? evE = curValueE - prevValueE;
-                                        string evolValue = evE.Value.ToString(_metricFormat);
+                                        string evolValue = evE.HasValue ? evE.Value.ToString(_metricFormat) : (format ? Labels.NoData : "0");
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolValue);
                                         break;
                                     case "EVOL_PERCENT":
                                         double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, string.Empty, compliance);
                                         double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, string.Empty, compliance) : 0;
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.EvolutionPercent;
-                                        string evolPercentValue = FormatHelper.FormatPercent(curValue - prevValue);
+                                        string evolPercentValue = (curValue - prevValue).HasValue || format ? FormatHelper.FormatPercent(curValue - prevValue) : "0";
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolPercentValue);
                                         break;
                                     default:
@@ -1007,14 +1007,14 @@ namespace CastReporting.Reporting.Helper
                                         double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, techno, compliance) : 0;
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.Evolution;
                                         double? evE = curValueE - prevValueE;
-                                        string evolValue = evE.Value.ToString(_metricFormat);
+                                        string evolValue = evE.HasValue ? evE.Value.ToString(_metricFormat) : (format ? Labels.NoData : "0");
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolValue);
                                         break;
                                     case "EVOL_PERCENT":
                                         double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, techno, compliance);
                                         double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, techno, compliance) : 0;
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.EvolutionPercent;
-                                        string evolPercentValue = FormatHelper.FormatPercent(curValue - prevValue);
+                                        string evolPercentValue = (curValue - prevValue).HasValue || format ? FormatHelper.FormatPercent(curValue - prevValue) : "0";
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolPercentValue);
                                         break;
                                     default:
@@ -1297,14 +1297,14 @@ namespace CastReporting.Reporting.Helper
                                             double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, techno, compliance) : 0;
                                             if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.Evolution;
                                             double? evE = curValueE - prevValueE;
-                                            string evolValue = evE.Value.ToString(_metricFormat);
+                                            string evolValue = evE.HasValue ? evE.Value.ToString(_metricFormat) : (format ? Labels.NoData : "0");
                                             results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolValue);
                                             break;
                                         case "EVOL_PERCENT":
                                             double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, techno, compliance);
                                             double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, techno, compliance) : 0;
                                             if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.EvolutionPercent;
-                                            string evolPercentValue = FormatHelper.FormatPercent(curValue - prevValue);
+                                            string evolPercentValue = (curValue - prevValue).HasValue || format ? FormatHelper.FormatPercent(curValue - prevValue) : "0";
                                             results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolPercentValue);
                                             break;
                                         default:
@@ -1586,7 +1586,7 @@ namespace CastReporting.Reporting.Helper
                                     }
                                     catch (KeyNotFoundException)
                                     {
-                                        data = Constants.No_Value;
+                                        data = format ? Constants.No_Value : "0";
                                     }
                                     rowData.Add(data);
                                 }
@@ -1601,7 +1601,7 @@ namespace CastReporting.Reporting.Helper
                                 }
                                 catch (KeyNotFoundException)
                                 {
-                                    data = Constants.No_Value;
+                                    data = format ? Constants.No_Value : "0";
                                 }
                                 rowData.Add(data);
                             }
@@ -1626,7 +1626,7 @@ namespace CastReporting.Reporting.Helper
                                 }
                                 catch (KeyNotFoundException)
                                 {
-                                    data = Constants.No_Value;
+                                    data = format ? Constants.No_Value : "0";
                                 }
                                 rowData.Add(data);
                             }
@@ -1641,7 +1641,7 @@ namespace CastReporting.Reporting.Helper
                             }
                             catch (KeyNotFoundException)
                             {
-                                data = Constants.No_Value;
+                                data = format ? Constants.No_Value : "0";
                             }
                             rowData.Add(data);
                         }

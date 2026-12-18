@@ -536,9 +536,8 @@ namespace CastReporting.Reporting.Helper
         {
             SimpleResult curResult = null;
             if (curSnapshot != null) curResult = GetMetricNameAndResult(reportData, curSnapshot, metricId, module, technology, format, true);
-            if (curResult == null) return null;
-
-            if (curResult.type != MetricType.BusinessCriteria && curResult.type != MetricType.TechnicalCriteria && curResult.type != MetricType.QualityRule)
+            // no compliance result (unknown metric, no value at this level): same behaviour as without compliance
+            if (curResult == null || (curResult.type != MetricType.BusinessCriteria && curResult.type != MetricType.TechnicalCriteria && curResult.type != MetricType.QualityRule))
             {
                 return GetMetricEvolution(reportData, curSnapshot, prevSnapshot, metricId, true, module, technology, format);
             }

@@ -1703,6 +1703,44 @@ namespace CastReporting.UnitTest.Reporting.Tables
             expectedData.AddRange(new List<string> { "a+b", "110.5 %", "89.3 %", "21.2 %", "+21.2 %" });
             TestUtility.AssertTableContent(table, expectedData, 5, 2);
         }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        [DeploymentItem(@"Data/Sample1Previous.json", "Data")]
+        public void TestCustomExpressionsEvolutionWithAMissingMetric()
+        {
+            /*
+             * The metric of parameter c does not exist in the application: the expression cannot be evaluated.
+             * Configuration : TABLE;GENERIC_TABLE;COL1=SNAPSHOTS,ROW1=CUSTOM_EXPRESSIONS,CUSTOM_EXPRESSIONS=a|c,PARAMS=QR a QR c,a=60013,c=10152,SNAPSHOTS=ALL
+             */
+            foreach (var compliance in new[] { "false", "true" })
+            {
+                ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                    null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                    null, @"Data/Sample1Previous.json", "AED/applications/3/snapshots/3", "PreVersion 1.4.1 before release", "V-1.4.1");
+                var component = new GenericTable();
+                Dictionary<string, string> config = new Dictionary<string, string>
+                {
+                    {"COL1", "SNAPSHOTS"},
+                    {"ROW1", "CUSTOM_EXPRESSIONS"},
+                    {"CUSTOM_EXPRESSIONS", "a|c"},
+                    {"PARAMS", "QR a QR c"},
+                    {"a", "60013"},
+                    {"c", "10152"},
+                    {"SNAPSHOTS", "ALL"},
+                    {"COMPLIANCE", compliance}
+                };
+                WSConnection connection = new WSConnection { Url = "http://tests/CAST-RESTAPI/rest/", Login = "admin", Password = "cast", IsActive = true, Name = "Default" };
+                reportData.SnapshotExplorer = new SnapshotBLLStub(connection, reportData.CurrentSnapshot);
+                reportData.RuleExplorer = new RuleBLLStub();
+                var table = component.Content(reportData, config);
+                Assert.IsNotNull(table, "no exception for a metric without result (compliance=" + compliance + ")");
+                var data = table.Data.ToList();
+                // header row (5 cells), then one row per expression: label + current + previous + evolution + % evolution
+                Assert.AreEqual(15, data.Count);
+                Assert.AreEqual("No data found", data[10 + 3], "the evolution of an expression without value is shown as no data");
+            }
+        }
     }
 }
 
