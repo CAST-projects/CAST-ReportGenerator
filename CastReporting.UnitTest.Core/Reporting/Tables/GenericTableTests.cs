@@ -1428,6 +1428,281 @@ namespace CastReporting.UnitTest.Reporting.Tables
             TestUtility.AssertTableContent(table, expectedData, 2, 4);
         }
 
+
+        /// <summary>
+        /// Test helper: the fixtures hold few compliance scores, so a score (grade / 4) is added to every result of the snapshot
+        /// (application, modules, technologies and modules x technologies)
+        /// </summary>
+        private static void AddScores(ReportData reportData)
+        {
+            foreach (var snapshot in new[] { reportData.CurrentSnapshot, reportData.PreviousSnapshot })
+            {
+                if (snapshot == null) continue;
+                foreach (var appResult in snapshot.BusinessCriteriaResults.Concat(snapshot.TechnicalCriteriaResults).Concat(snapshot.QualityRulesResults))
+                {
+                    void SetScore(ResultDetail detail)
+                    {
+                        if (detail?.Grade != null) detail.Score = System.Math.Round(detail.Grade.Value / 4, 4);
+                    }
+                    SetScore(appResult.DetailResult);
+                    foreach (var tr in appResult.TechnologyResult ?? new TechnologyResult[0]) SetScore(tr.DetailResult);
+                    foreach (var mr in appResult.ModulesResult ?? new ModuleResult[0])
+                    {
+                        SetScore(mr.DetailResult);
+                        foreach (var tr in mr.TechnologyResults ?? new TechnologyResult[0]) SetScore(tr.DetailResult);
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        [DeploymentItem(@"Data/Sample1Previous.json", "Data")]
+        public void TestComplianceMetrics()
+        {
+            /*
+             * Configuration : TABLE;GENERIC_TABLE;COL1=SNAPSHOTS,ROW1=METRICS,METRICS=60013|60014,SNAPSHOTS=ALL,COMPLIANCE=true
+             * Robustness score: 0.8454 (current) / 0.6327 (previous), Efficiency score: 0.2596 / 0.2607
+             */
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, @"Data/Sample1Previous.json", "AED/applications/3/snapshots/3", "PreVersion 1.4.1 before release", "V-1.4.1");
+            var component = new GenericTable();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "SNAPSHOTS"},
+                {"ROW1", "METRICS"},
+                {"METRICS", "60013|60014"},
+                {"SNAPSHOTS", "ALL"},
+                {"COMPLIANCE", "true"}
+            };
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Metrics", "PreVersion 1.5.0 sprint 2 shot 2 - V-1.5.0_Sprint 2_2", "PreVersion 1.4.1 before release - V-1.4.1", "Evolution", "% Evolution" });
+            expectedData.AddRange(new List<string> { "Robustness", "84.5 %", "63.3 %", "+21.3 %", "+33.6 %" });
+            expectedData.AddRange(new List<string> { "Efficiency", "26.0 %", "26.1 %", "-0.11 %", "-0.42 %" });
+            TestUtility.AssertTableContent(table, expectedData, 5, 3);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        [DeploymentItem(@"Data/Sample1Previous.json", "Data")]
+        public void TestComplianceFalseKeepsGrades()
+        {
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, @"Data/Sample1Previous.json", "AED/applications/3/snapshots/3", "PreVersion 1.4.1 before release", "V-1.4.1");
+            var component = new GenericTable();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "SNAPSHOTS"},
+                {"ROW1", "METRICS"},
+                {"METRICS", "60013"},
+                {"SNAPSHOTS", "CURRENT|PREVIOUS"},
+                {"COMPLIANCE", "false"}
+            };
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Metrics", "PreVersion 1.5.0 sprint 2 shot 2 - V-1.5.0_Sprint 2_2", "PreVersion 1.4.1 before release - V-1.4.1" });
+            expectedData.AddRange(new List<string> { "Robustness", "3.19", "2.88" });
+            TestUtility.AssertTableContent(table, expectedData, 3, 2);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        public void TestComplianceMetricWithoutScore()
+        {
+            // Total Quality Index has no score in the current snapshot of the fixture
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, null, null, null, null);
+            var component = new GenericTable();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "SNAPSHOTS"},
+                {"ROW1", "METRICS"},
+                {"METRICS", "60017"},
+                {"SNAPSHOTS", "CURRENT"},
+                {"COMPLIANCE", "true"}
+            };
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Metrics", "PreVersion 1.5.0 sprint 2 shot 2 - V-1.5.0_Sprint 2_2" });
+            expectedData.AddRange(new List<string> { "Total Quality Index", "n/a" });
+            TestUtility.AssertTableContent(table, expectedData, 2, 2);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Modules1.json", "Data")]
+        [DeploymentItem(@"Data/Snapshot_QIresults1.json", "Data")]
+        [DeploymentItem(@"Data/Snapshot_QIresults2.json", "Data")]
+        public void TestComplianceMetricsForModules()
+        {
+            /*
+             * Configuration : TABLE;GENERIC_TABLE;COL1=METRICS,ROW1=MODULES,ROW11=SNAPSHOTS,METRICS=60017|60014,SNAPSHOTS=CURRENT|PREVIOUS,MODULES=ALL,COMPLIANCE=true
+             * scores are added to the fixtures: score = grade / 4
+             */
+            ReportData reportData = TestUtility.PrepaReportData("AppliAEP",
+                @"Data/Modules1.json", @"Data/Snapshot_QIresults1.json", "AED3/applications/3/snapshots/4", "Snap_v1.1.4", "v1.1.4",
+                @"Data/Modules1.json", @"Data/Snapshot_QIresults2.json", "AED3/applications/3/snapshots/3", "Snap_v1.1.3", "v1.1.3");
+            AddScores(reportData);
+            var component = new GenericTable();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "METRICS"},
+                {"ROW1", "MODULES"},
+                {"ROW11", "SNAPSHOTS"},
+                {"METRICS", "60017|60014"},
+                {"SNAPSHOTS", "CURRENT"},
+                {"MODULES", "ALL"},
+                {"COMPLIANCE", "true"}
+            };
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Modules", "Total Quality Index", "Efficiency" });
+            expectedData.AddRange(new List<string> { "SHOPIZER/AppliAEPtran/Shopizer_sql content", " ", " " });
+            expectedData.AddRange(new List<string> { "    Snap_v1.1.4 - v1.1.4", "86.7 %", "81.6 %" });
+            expectedData.AddRange(new List<string> { "sm-central/AppliAEPtran/Shopizer_src content", " ", " " });
+            expectedData.AddRange(new List<string> { "    Snap_v1.1.4 - v1.1.4", "63.2 %", "45.9 %" });
+            expectedData.AddRange(new List<string> { "sm-core/AppliAEPtran/Shopizer_src content", " ", " " });
+            expectedData.AddRange(new List<string> { "    Snap_v1.1.4 - v1.1.4", "67.1 %", "46.9 %" });
+            expectedData.AddRange(new List<string> { "sm-shop/AppliAEPtran/Shopizer_src content", " ", " " });
+            expectedData.AddRange(new List<string> { "    Snap_v1.1.4 - v1.1.4", "62.3 %", "45.9 %" });
+            TestUtility.AssertTableContent(table, expectedData, 3, 9);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/ModulesDreamTeam.json", "Data")]
+        [DeploymentItem(@"Data/DreamTeamSnap4Sample7.json", "Data")]
+        [DeploymentItem(@"Data/DreamTeamSnap1Sample7.json", "Data")]
+        public void TestComplianceMetricsForModulesAndTechnologies()
+        {
+            /*
+             * Configuration : TABLE;GENERIC_TABLE;COL1=MODULES,COL11=METRICS,ROW1=SNAPSHOTS,ROW11=TECHNOLOGIES,
+             * METRICS=60017|60014,SNAPSHOTS=CURRENT|PREVIOUS,MODULES=ALL,TECHNOLOGIES=ALL,COMPLIANCE=true
+             * scores are added to the fixtures: score = grade / 4. A module without result for a technology gives n/a.
+             */
+            ReportData reportData = TestUtility.PrepaReportData("Dream Team",
+               @"Data/ModulesDreamTeam.json", @"Data/DreamTeamSnap4Sample7.json", "AED3/applications/7/snapshots/15", "ADGAutoSnap_Dream Team_4", "4",
+               @"Data/ModulesDreamTeam.json", @"Data/DreamTeamSnap1Sample7.json", "AED3/applications/7/snapshots/3", "ADGAutoSnap_Dream Team_1", "1");
+            reportData.CurrentSnapshot.Technologies = new[] { "JEE", "PL/SQL", "C++", ".NET" };
+            reportData.PreviousSnapshot.Technologies = new[] { "JEE", "PL/SQL", "C++", ".NET" };
+            AddScores(reportData);
+            var component = new GenericTable();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "MODULES"},
+                {"COL11", "METRICS"},
+                {"ROW1", "SNAPSHOTS"},
+                {"ROW11", "TECHNOLOGIES"},
+                {"METRICS", "60017|60014"},
+                {"SNAPSHOTS", "CURRENT|PREVIOUS"},
+                {"MODULES", "ALL"},
+                {"TECHNOLOGIES", "ALL"},
+                {"COMPLIANCE", "true"}
+            };
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Snapshots",
+                "Adg - Total Quality Index","Adg - Efficiency",
+                "Central - Total Quality Index","Central - Efficiency",
+                "DssAdmin - Total Quality Index","DssAdmin - Efficiency",
+                "Pchit - Total Quality Index", "Pchit - Efficiency"  });
+            expectedData.AddRange(new List<string> { "ADGAutoSnap_Dream Team_4 - 4", " ", " ", " ", " ", " ", " ", " ", " " });
+            expectedData.AddRange(new List<string> { "    JEE", "58.8 %", "66.0 %", "n/a", "n/a", "n/a", "n/a", "n/a", "n/a" });
+            expectedData.AddRange(new List<string> { "    PL/SQL", "n/a", "n/a", "60.0 %", "42.7 %", "n/a", "n/a", "n/a", "n/a" });
+            expectedData.AddRange(new List<string> { "    C++", "n/a", "n/a", "n/a", "n/a", "77.0 %", "82.9 %", "n/a", "n/a" });
+            expectedData.AddRange(new List<string> { "    .NET", "n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "65.5 %", "53.5 %" });
+            expectedData.AddRange(new List<string> { "ADGAutoSnap_Dream Team_1 - 1", " ", " ", " ", " ", " ", " ", " ", " " });
+            expectedData.AddRange(new List<string> { "    JEE", "60.7 %", "66.1 %", "n/a", "n/a", "n/a", "n/a", "n/a", "n/a" });
+            expectedData.AddRange(new List<string> { "    PL/SQL", "n/a", "n/a", "60.1 %", "42.7 %", "n/a", "n/a", "n/a", "n/a" });
+            expectedData.AddRange(new List<string> { "    C++", "n/a", "n/a", "n/a", "n/a", "76.9 %", "83.0 %", "n/a", "n/a" });
+            expectedData.AddRange(new List<string> { "    .NET", "n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "65.7 %", "52.2 %" });
+            TestUtility.AssertTableContent(table, expectedData, 9, 11);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        [DeploymentItem(@"Data/Sample1Previous.json", "Data")]
+        public void TestComplianceCustomExpressions()
+        {
+            /*
+             * Configuration : TABLE;GENERIC_TABLE;COL1=CUSTOM_EXPRESSIONS,ROW1=SNAPSHOTS,CUSTOM_EXPRESSIONS=a+b|(a+b)/2,PARAMS=QR a QR b,a=60013,b=60014,SNAPSHOTS=CURRENT|PREVIOUS,COMPLIANCE=true
+             * scores enter the expression as fractions: 0.8454 + 0.2596 = 1.11
+             */
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, @"Data/Sample1Previous.json", "AED/applications/3/snapshots/3", "PreVersion 1.4.1 before release", "V-1.4.1");
+            var component = new GenericTable();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "CUSTOM_EXPRESSIONS"},
+                {"ROW1", "SNAPSHOTS"},
+                {"CUSTOM_EXPRESSIONS", "a+b|(a+b)/2"},
+                {"PARAMS", "QR a QR b"},
+                {"a", "60013"},
+                {"b", "60014"},
+                {"SNAPSHOTS", "CURRENT|PREVIOUS"},
+                {"COMPLIANCE", "true"}
+            };
+            WSConnection connection = new WSConnection
+            {
+                Url = "http://tests/CAST-RESTAPI/rest/",
+                Login = "admin",
+                Password = "cast",
+                IsActive = true,
+                Name = "Default"
+            };
+            reportData.SnapshotExplorer = new SnapshotBLLStub(connection, reportData.CurrentSnapshot);
+            reportData.RuleExplorer = new RuleBLLStub();
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Snapshots", "a+b", "(a+b)/2" });
+            expectedData.AddRange(new List<string> { "PreVersion 1.5.0 sprint 2 shot 2 - V-1.5.0_Sprint 2_2", "1.11", "0.55" });
+            expectedData.AddRange(new List<string> { "PreVersion 1.4.1 before release - V-1.4.1", "0.89", "0.45" });
+            TestUtility.AssertTableContent(table, expectedData, 3, 3);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        [DeploymentItem(@"Data/Sample1Previous.json", "Data")]
+        public void TestComplianceCustomExpressionsEvolution()
+        {
+            /*
+             * Configuration : TABLE;GENERIC_TABLE;COL1=SNAPSHOTS,ROW1=CUSTOM_EXPRESSIONS,CUSTOM_EXPRESSIONS=a+b,PARAMS=QR a QR b,a=60013,b=60014,SNAPSHOTS=ALL,COMPLIANCE=true,FORMAT=P1
+             */
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, @"Data/Sample1Previous.json", "AED/applications/3/snapshots/3", "PreVersion 1.4.1 before release", "V-1.4.1");
+            var component = new GenericTable();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "SNAPSHOTS"},
+                {"ROW1", "CUSTOM_EXPRESSIONS"},
+                {"CUSTOM_EXPRESSIONS", "a+b"},
+                {"PARAMS", "QR a QR b"},
+                {"a", "60013"},
+                {"b", "60014"},
+                {"SNAPSHOTS", "ALL"},
+                {"FORMAT", "P1"},
+                {"COMPLIANCE", "true"}
+            };
+            WSConnection connection = new WSConnection
+            {
+                Url = "http://tests/CAST-RESTAPI/rest/",
+                Login = "admin",
+                Password = "cast",
+                IsActive = true,
+                Name = "Default"
+            };
+            reportData.SnapshotExplorer = new SnapshotBLLStub(connection, reportData.CurrentSnapshot);
+            reportData.RuleExplorer = new RuleBLLStub();
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Value", "PreVersion 1.5.0 sprint 2 shot 2 - V-1.5.0_Sprint 2_2", "PreVersion 1.4.1 before release - V-1.4.1", "Evolution", "% Evolution" });
+            expectedData.AddRange(new List<string> { "a+b", "110.5 %", "89.3 %", "21.2 %", "+21.2 %" });
+            TestUtility.AssertTableContent(table, expectedData, 5, 2);
+        }
     }
 }
 

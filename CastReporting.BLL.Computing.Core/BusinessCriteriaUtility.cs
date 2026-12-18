@@ -175,7 +175,7 @@ namespace CastReporting.BLL.Computing
         /// </summary>
         public static double? GetCompliancePercent(double? score)
         {
-            return score.HasValue ? Math.Round(score.Value * 100, 1) : (double?)null;
+            return score.HasValue ? Math.Round(score.Value * 100, 1, MidpointRounding.AwayFromZero) : (double?)null;
         }
 
         /// <summary>

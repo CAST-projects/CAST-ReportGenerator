@@ -418,6 +418,17 @@ namespace CastReporting.Reporting.Builder.BlockProcessing
                     {
                         if (primaryVerticalAxis.Scaling.MaxAxisValue == null) primaryVerticalAxis.Scaling.MaxAxisValue = new MaxAxisValue();
                         primaryVerticalAxis.Scaling.MaxAxisValue.Val = DoubleValue.FromDouble(pContent.GraphOptions.AxisConfiguration.VerticalAxisMaximal.Value);
+
+                        // A major unit fixed in the template for another scale (e.g. 0.5 for a 0.5-4.5 axis)
+                        // would draw hundreds of labels on the new scale: let the application choose the step.
+                        var majorUnit = primaryVerticalAxis.GetFirstChild<MajorUnit>();
+                        double? axisMin = primaryVerticalAxis.Scaling.MinAxisValue?.Val?.Value;
+                        double? axisMax = primaryVerticalAxis.Scaling.MaxAxisValue.Val?.Value;
+                        if (majorUnit?.Val != null && axisMin.HasValue && axisMax.HasValue && majorUnit.Val.Value > 0
+                            && (axisMax.Value - axisMin.Value) / majorUnit.Val.Value > 20)
+                        {
+                            majorUnit.Remove();
+                        }
                     }
 
                     #endregion Additionnal parameters
