@@ -229,13 +229,13 @@ namespace CastReporting.BLL.Computing
             switch (rulesViolationType)
             {
                 case Constants.RulesViolation.CriticalRulesViolation:
-                    query = query.SelectMany(_ => _.CriticalRulesViolation);
+                    query = query.SelectMany(_ => _.CriticalRulesViolation ?? Enumerable.Empty<ApplicationResult>());
                     break;
                 case Constants.RulesViolation.NonCriticalRulesViolation:
-                    query = query.SelectMany(_ => _.NonCriticalRulesViolation);
+                    query = query.SelectMany(_ => _.NonCriticalRulesViolation ?? Enumerable.Empty<ApplicationResult>());
                     break;
                 default:
-                    query = query.SelectMany(_ => _.CriticalRulesViolation.Union(_.NonCriticalRulesViolation));
+                    query = query.SelectMany(_ => (_.CriticalRulesViolation ?? Enumerable.Empty<ApplicationResult>()).Union(_.NonCriticalRulesViolation ?? Enumerable.Empty<ApplicationResult>()));
                     break;
             }
 

@@ -14,6 +14,7 @@
  *
  */
 using Cast.Util.Version;
+using System;
 using System.Reflection;
 
 namespace CastReporting.BLL
@@ -49,7 +50,9 @@ namespace CastReporting.BLL
             {
                 var ver = VersionUtil.GetRGVersion(Assembly.GetExecutingAssembly());
                 string latestVersion = extendRepository.SearchForLatestVersion("com.castsoftware.aip.reportgenerator");
-                string extendVer = latestVersion.Substring(0, latestVersion.IndexOf("-"));
+                if (string.IsNullOrEmpty(latestVersion)) return true;
+                int dash = latestVersion.IndexOf("-", StringComparison.Ordinal);
+                string extendVer = dash >= 0 ? latestVersion.Substring(0, dash) : latestVersion;
                 return new System.Version(ver).CompareTo(new System.Version(extendVer)) >= 0;
             }
         }

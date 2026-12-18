@@ -49,7 +49,7 @@ namespace CastReporting.Reporting.Block.Table
             string lblremoved = vulnerability ? Labels.RemovedVulnerabilities : Labels.RemovedViolations;
 
             string indicatorName = int.TryParse(standard, out int id) ?
-                reportData.CurrentSnapshot.BusinessCriteriaResults.Where(_ => _.Reference.Key == id).Select(_ => _.Reference.Name).FirstOrDefault()
+                reportData.CurrentSnapshot.BusinessCriteriaResults.Where(_ => _.Reference.Key == id).Select(_ => _.Reference.Name).FirstOrDefault() ?? standard
     : standard;
 
             // cellProps will contains the properties of the cell (background color) linked to the data by position in the list stored with cellidx.

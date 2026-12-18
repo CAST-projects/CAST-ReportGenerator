@@ -374,7 +374,7 @@ namespace CastReporting.Reporting.Builder
             Hyperlinks hyperlinks = worksheetPart.Worksheet.Elements<Hyperlinks>().FirstOrDefault();
 
             if (hyperlinks == null) return;
-            foreach (Hyperlink hyperlink in hyperlinks.Elements<Hyperlink>())
+            foreach (Hyperlink hyperlink in hyperlinks.Elements<Hyperlink>().ToList())
             {
                 var hyperlinkRowIndexMatch = Regex.Match(hyperlink.Reference.Value, "[0-9]+");
                 if (!hyperlinkRowIndexMatch.Success || !uint.TryParse(hyperlinkRowIndexMatch.Value, out uint hyperlinkRowIndex) || hyperlinkRowIndex < rowIndex) continue;

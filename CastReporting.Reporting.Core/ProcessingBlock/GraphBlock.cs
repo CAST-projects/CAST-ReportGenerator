@@ -62,11 +62,11 @@ namespace CastReporting.Reporting.Builder.BlockProcessing
         /// <param name="options"></param>
         public static void BuildContent(ReportData client, OpenXmlPackage pPackage, BlockItem block, string blockName, Dictionary<string, string> options)
         {
-            var previousCulture = Thread.CurrentThread.CurrentCulture;
-            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-
             GraphBlock instance = BlockHelper.GetAssociatedBlockInstance<GraphBlock>(blockName);
             if (null == instance) return;
+
+            var previousCulture = Thread.CurrentThread.CurrentCulture;
+            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
             LogHelper.LogDebugFormat("Start GraphBlock generation : Type {0}", blockName);
             Stopwatch treatmentWatch = Stopwatch.StartNew();
             TableDefinition content = instance.Content(client, options);

@@ -143,7 +143,7 @@ namespace CastReporting.Reporting.Block.Table
                         List<ApplicationResult> rulesResults = rulesIds.Count > 0 ?
                             reportData.CurrentSnapshot.QualityRulesResults.Where(_ => rulesIds.Contains(_.Reference.Key)).OrderByDescending(_ => _.DetailResult.ViolationRatio.FailedChecks).ToList()
                             : null;
-                        if (sortbyCompliance)
+                        if (sortbyCompliance && rulesResults != null)
                         {
                             if (complianceSorting.Equals("asc"))
                             {

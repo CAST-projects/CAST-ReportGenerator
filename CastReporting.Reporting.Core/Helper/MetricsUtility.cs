@@ -45,8 +45,8 @@ namespace CastReporting.Reporting.Helper
                 name = name + " (" + metricId + ")";
             }
             if (name != null) return name;
-            var bfResult = reportData.SnapshotExplorer.GetBackgroundFacts(snapshot.Href, metricId, true, true).FirstOrDefault();
-            if (bfResult == null || !bfResult.ApplicationResults.Any()) return Constants.No_Value;
+            var bfResult = reportData.SnapshotExplorer.GetBackgroundFacts(snapshot.Href, metricId, true, true)?.FirstOrDefault();
+            if (bfResult?.ApplicationResults == null || !bfResult.ApplicationResults.Any()) return Constants.No_Value;
             name = bfResult.ApplicationResults[0].Reference.Name ?? Constants.No_Value;
             return name;
         }
@@ -1093,7 +1093,7 @@ namespace CastReporting.Reporting.Helper
             dynamic expando = new ExpandoObject();
             var dictionary = (IDictionary<string, object>)expando;
 
-            for (int i = 0; i < lstParams.Length; i += 2)
+            for (int i = 0; i + 1 < lstParams.Length; i += 2)
             {
                 string param = lstParams[i + 1];
                 expr = expr.Replace(param, "_." + param);
@@ -1447,6 +1447,7 @@ namespace CastReporting.Reporting.Helper
                                     _row.Set(Labels.FilePath, _component.CodeFragment?.CodeFile.Name);
                                     _row.Set(Labels.StartLine, _component.CodeFragment?.StartLine.ToString());
                                     _row.Set(Labels.EndLine, _component.CodeFragment?.EndLine.ToString());
+                                    rowData.AddRange(_row);
                                 });
                             }
                         }
