@@ -74,6 +74,9 @@ namespace CastReporting.BLL
                     {
                         LogHelper.LogInfo(ex.Message);
                         _ignore_snaps.Add(snap.Href);
+                        // the following steps iterate over these results: keep them empty instead of null
+                        snap.BusinessCriteriaResults = snap.BusinessCriteriaResults ?? new List<ApplicationResult>();
+                        snap.TechnicalCriteriaResults = snap.TechnicalCriteriaResults ?? new List<ApplicationResult>();
                     }
                 }
             }

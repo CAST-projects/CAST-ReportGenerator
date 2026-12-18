@@ -159,6 +159,7 @@ namespace CastReporting.BLL.Computing
         {
             double? value = null;
             List<Category[]> categories = snapshot?.CostComplexityResults?.Select(_ => _.DetailResult.Categories).ToList();
+            if (categories == null) return null;
             foreach (Category[] distrib in categories)
             {
                 if (distrib == null) continue;

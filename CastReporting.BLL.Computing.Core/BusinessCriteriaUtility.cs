@@ -15,6 +15,7 @@
  */
 
 using CastReporting.Domain;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -166,7 +167,37 @@ namespace CastReporting.BLL.Computing
         /// <returns></returns>
         public static double? GetMetricValue(Snapshot snapshot, int metricId)
         {
+            return GetMetricValue(snapshot, metricId, false);
+        }
+
+        /// <summary>
+        /// Converts a compliance score (fraction between 0 and 1) to a percentage rounded to 1 decimal.
+        /// </summary>
+        public static double? GetCompliancePercent(double? score)
+        {
+            return score.HasValue ? Math.Round(score.Value * 100, 1, MidpointRounding.AwayFromZero) : (double?)null;
+        }
+
+        /// <summary>
+        /// Value of a metric. With compliance, a business criterion, a technical criterion or a quality rule gives
+        /// its compliance score as a percentage (0 to 100) instead of its grade; null if it has no score.
+        /// Other metrics (sizing measure, distribution...) have no compliance: their usual value is returned.
+        /// </summary>
+        public static double? GetMetricValue(Snapshot snapshot, int metricId, bool compliance)
+        {
             if (null == snapshot) return null;
+
+            if (compliance)
+            {
+                var bc = snapshot.BusinessCriteriaResults?.SingleOrDefault(_ => _.Reference.Key == metricId);
+                if (null != bc) return GetCompliancePercent(bc.DetailResult?.Score);
+
+                var tc = snapshot.TechnicalCriteriaResults?.SingleOrDefault(_ => _.Reference.Key == metricId);
+                if (null != tc) return GetCompliancePercent(tc.DetailResult?.Score);
+
+                var qr = snapshot.QualityRulesResults?.SingleOrDefault(_ => _.Reference.Key == metricId);
+                if (null != qr) return GetCompliancePercent(qr.DetailResult?.Score);
+            }
 
             var bizGrade = snapshot.BusinessCriteriaResults?.SingleOrDefault(_ => _.Reference.Key == metricId);
             if (null != bizGrade)

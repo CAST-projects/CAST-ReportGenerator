@@ -138,6 +138,15 @@ namespace CastReporting.Reporting.Helper
             int positionCustomExpression = -1;
             string[] lstParams = options.GetOption("PARAMS", string.Empty).Split(' ');
             string[] customExprFormat = options.GetOption("FORMAT", string.Empty).Split('|');
+            // with compliance, BC/TC/QR are displayed with their compliance score instead of their grade
+            bool compliance = options.GetBoolOption("COMPLIANCE", false);
+
+            EvolutionResult Evolution(string metricId, Module evolModule, string evolTechno)
+            {
+                return compliance
+                    ? MetricsUtility.GetMetricComplianceEvolution(reportData, reportData.CurrentSnapshot, reportData.PreviousSnapshot, metricId, evolModule, evolTechno, format)
+                    : MetricsUtility.GetMetricEvolution(reportData, reportData.CurrentSnapshot, reportData.PreviousSnapshot, metricId, true, evolModule, evolTechno, format);
+            }
 
             List<string> metricsToRemove = new List<string>();
 
@@ -383,7 +392,7 @@ namespace CastReporting.Reporting.Helper
                 {
                     foreach (string _metricId in metrics)
                     {
-                        EvolutionResult res = MetricsUtility.GetMetricEvolution(reportData, reportData.CurrentSnapshot, reportData.PreviousSnapshot, _metricId, true, null, string.Empty, format);
+                        EvolutionResult res = Evolution(_metricId, null, string.Empty);
                         if (res == null) continue;
                         if (res.name == Constants.No_Value) continue;
                         if (positionMetrics != -1) _posResults[positionMetrics] = res.name;
@@ -437,31 +446,31 @@ namespace CastReporting.Reporting.Helper
                             switch (snapshotParam)
                             {
                                 case "CURRENT":
-                                    string curValueC = format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, _metricFormat, null, string.Empty)
-                                        : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, "graph", null, string.Empty);
+                                    string curValueC = format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, _metricFormat, null, string.Empty, false, compliance)
+                                        : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, "graph", null, string.Empty, false, compliance);
                                     if (positionSnapshots != -1) _posResults[positionSnapshots] = SnapshotUtility.GetSnapshotNameVersion(reportData.CurrentSnapshot);
                                     results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), curValueC);
                                     break;
                                 case "PREVIOUS":
-                                    string prevValueP = reportData.PreviousSnapshot != null ? format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, _metricFormat, null, string.Empty)
-                                        : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, "graph", null, string.Empty) 
+                                    string prevValueP = reportData.PreviousSnapshot != null ? format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, _metricFormat, null, string.Empty, false, compliance)
+                                        : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, "graph", null, string.Empty, false, compliance) 
                                         : format ? Labels.NoData : "0";
                                     if (positionSnapshots != -1) _posResults[positionSnapshots] = SnapshotUtility.GetSnapshotNameVersion(reportData.PreviousSnapshot);
                                     results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), prevValueP);
                                     break;
                                 case "EVOL":
-                                    double? curValueE = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, string.Empty);
-                                    double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, string.Empty) : 0;
+                                    double? curValueE = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, string.Empty, compliance);
+                                    double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, string.Empty, compliance) : 0;
                                     if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.Evolution;
                                     double? evE = curValueE - prevValueE;
-                                    string evolValue = evE.Value.ToString(_metricFormat);
+                                    string evolValue = evE.HasValue ? evE.Value.ToString(_metricFormat) : (format ? Labels.NoData : "0");
                                     results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolValue);
                                     break;
                                 case "EVOL_PERCENT":
-                                    double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, string.Empty);
-                                    double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, string.Empty) : 0;
+                                    double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, string.Empty, compliance);
+                                    double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, string.Empty, compliance) : 0;
                                     if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.EvolutionPercent;
-                                    string evolPercentValue = FormatHelper.FormatPercent(curValue - prevValue);
+                                    string evolPercentValue = (curValue - prevValue).HasValue || format ? FormatHelper.FormatPercent(curValue - prevValue) : "0";
                                     results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolPercentValue);
                                     break;
                                 default:
@@ -637,7 +646,7 @@ namespace CastReporting.Reporting.Helper
                         foreach (Module module in modules)
                         {
                             _posResults[positionModules] = module.Name;
-                            EvolutionResult res = MetricsUtility.GetMetricEvolution(reportData, reportData.CurrentSnapshot, reportData.PreviousSnapshot, _metricId, true, module, string.Empty, format);
+                            EvolutionResult res = Evolution(_metricId, module, string.Empty);
                             if (res == null) continue;
                             if (res.name == Constants.No_Value) continue;
                             if (positionMetrics != -1) _posResults[positionMetrics] = res.name;
@@ -700,31 +709,31 @@ namespace CastReporting.Reporting.Helper
                                 switch (snapshotParam)
                                 {
                                     case "CURRENT":
-                                        string curValueC = format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, _metricFormat, module, string.Empty)
-                                            : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, "graph", module, string.Empty);
+                                        string curValueC = format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, _metricFormat, module, string.Empty, false, compliance)
+                                            : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, "graph", module, string.Empty, false, compliance);
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = SnapshotUtility.GetSnapshotNameVersion(reportData.CurrentSnapshot);
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), curValueC);
                                         break;
                                     case "PREVIOUS":
-                                        string prevValueP = reportData.PreviousSnapshot != null ? format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, _metricFormat, module, string.Empty)
-                                            : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, "graph", module, string.Empty)
+                                        string prevValueP = reportData.PreviousSnapshot != null ? format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, _metricFormat, module, string.Empty, false, compliance)
+                                            : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, "graph", module, string.Empty, false, compliance)
                                             : format ? Labels.NoData : "0";
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = SnapshotUtility.GetSnapshotNameVersion(reportData.PreviousSnapshot);
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), prevValueP);
                                         break;
                                     case "EVOL":
-                                        double? curValueE = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, string.Empty);
-                                        double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, string.Empty) : 0;
+                                        double? curValueE = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, string.Empty, compliance);
+                                        double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, string.Empty, compliance) : 0;
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.Evolution;
                                         double? evE = curValueE - prevValueE;
-                                        string evolValue = evE.Value.ToString(_metricFormat);
+                                        string evolValue = evE.HasValue ? evE.Value.ToString(_metricFormat) : (format ? Labels.NoData : "0");
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolValue);
                                         break;
                                     case "EVOL_PERCENT":
-                                        double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, string.Empty);
-                                        double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, string.Empty) : 0;
+                                        double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, string.Empty, compliance);
+                                        double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, string.Empty, compliance) : 0;
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.EvolutionPercent;
-                                        string evolPercentValue = FormatHelper.FormatPercent(curValue - prevValue);
+                                        string evolPercentValue = (curValue - prevValue).HasValue || format ? FormatHelper.FormatPercent(curValue - prevValue) : "0";
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolPercentValue);
                                         break;
                                     default:
@@ -918,7 +927,7 @@ namespace CastReporting.Reporting.Helper
                         foreach (string techno in technologies)
                         {
                             _posResults[positionTechnologies] = techno;
-                            EvolutionResult res = MetricsUtility.GetMetricEvolution(reportData, reportData.CurrentSnapshot, reportData.PreviousSnapshot, _metricId, true, null, techno, format);
+                            EvolutionResult res = Evolution(_metricId, null, techno);
                             if (res == null) continue;
                             if (res.name == Constants.No_Value) continue;
                             if (positionMetrics != -1) _posResults[positionMetrics] = res.name;
@@ -981,31 +990,31 @@ namespace CastReporting.Reporting.Helper
                                 switch (snapshotParam)
                                 {
                                     case "CURRENT":
-                                        string curValueC = format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, _metricFormat, null, techno)
-                                            : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, "graph", null, techno);
+                                        string curValueC = format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, _metricFormat, null, techno, false, compliance)
+                                            : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, "graph", null, techno, false, compliance);
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = SnapshotUtility.GetSnapshotNameVersion(reportData.CurrentSnapshot);
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), curValueC);
                                         break;
                                     case "PREVIOUS":
-                                        string prevValueP = reportData.PreviousSnapshot != null ? format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, _metricFormat, null, techno)
-                                            : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, "graph", null, techno) 
+                                        string prevValueP = reportData.PreviousSnapshot != null ? format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, _metricFormat, null, techno, false, compliance)
+                                            : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, "graph", null, techno, false, compliance) 
                                             : format ? Labels.NoData : "0";
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = SnapshotUtility.GetSnapshotNameVersion(reportData.PreviousSnapshot);
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), prevValueP);
                                         break;
                                     case "EVOL":
-                                        double? curValueE = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, techno);
-                                        double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, techno) : 0;
+                                        double? curValueE = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, techno, compliance);
+                                        double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, techno, compliance) : 0;
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.Evolution;
                                         double? evE = curValueE - prevValueE;
-                                        string evolValue = evE.Value.ToString(_metricFormat);
+                                        string evolValue = evE.HasValue ? evE.Value.ToString(_metricFormat) : (format ? Labels.NoData : "0");
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolValue);
                                         break;
                                     case "EVOL_PERCENT":
-                                        double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, techno);
-                                        double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, techno) : 0;
+                                        double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, null, techno, compliance);
+                                        double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, null, techno, compliance) : 0;
                                         if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.EvolutionPercent;
-                                        string evolPercentValue = FormatHelper.FormatPercent(curValue - prevValue);
+                                        string evolPercentValue = (curValue - prevValue).HasValue || format ? FormatHelper.FormatPercent(curValue - prevValue) : "0";
                                         results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolPercentValue);
                                         break;
                                     default:
@@ -1204,7 +1213,7 @@ namespace CastReporting.Reporting.Helper
                             foreach (string techno in technologies)
                             {
                                 _posResults[positionTechnologies] = techno;
-                                EvolutionResult res = MetricsUtility.GetMetricEvolution(reportData, reportData.CurrentSnapshot, reportData.PreviousSnapshot, _metricId, true, module, techno, format);
+                                EvolutionResult res = Evolution(_metricId, module, techno);
                                 if (res == null) continue;
                                 if (res.name == Constants.No_Value) continue;
                                 if (positionMetrics != -1) _posResults[positionMetrics] = res.name;
@@ -1271,31 +1280,31 @@ namespace CastReporting.Reporting.Helper
                                     switch (snapshotParam)
                                     {
                                         case "CURRENT":
-                                            string curValueC = format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, _metricFormat, module, techno)
-                                                : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, "graph", module, techno);
+                                            string curValueC = format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, _metricFormat, module, techno, false, compliance)
+                                                : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, "graph", module, techno, false, compliance);
                                             if (positionSnapshots != -1) _posResults[positionSnapshots] = SnapshotUtility.GetSnapshotNameVersion(reportData.CurrentSnapshot);
                                             results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), curValueC);
                                             break;
                                         case "PREVIOUS":
-                                            string prevValueP = reportData.PreviousSnapshot != null ? format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, _metricFormat, module, techno) 
-                                                : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, "graph", module, techno) 
+                                            string prevValueP = reportData.PreviousSnapshot != null ? format ? MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, _metricFormat, module, techno, false, compliance) 
+                                                : MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, "graph", module, techno, false, compliance) 
                                                 :  format ? Labels.NoData : "0";
                                             if (positionSnapshots != -1) _posResults[positionSnapshots] = SnapshotUtility.GetSnapshotNameVersion(reportData.PreviousSnapshot);
                                             results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), prevValueP);
                                             break;
                                         case "EVOL":
-                                            double? curValueE = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, techno);
-                                            double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, techno) : 0;
+                                            double? curValueE = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, techno, compliance);
+                                            double? prevValueE = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, techno, compliance) : 0;
                                             if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.Evolution;
                                             double? evE = curValueE - prevValueE;
-                                            string evolValue = evE.Value.ToString(_metricFormat);
+                                            string evolValue = evE.HasValue ? evE.Value.ToString(_metricFormat) : (format ? Labels.NoData : "0");
                                             results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolValue);
                                             break;
                                         case "EVOL_PERCENT":
-                                            double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, techno);
-                                            double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, techno) : 0;
+                                            double? curValue = MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, expr, module, techno, compliance);
+                                            double? prevValue = reportData.PreviousSnapshot != null ? MetricsUtility.CustomExpressionDoubleEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, expr, module, techno, compliance) : 0;
                                             if (positionSnapshots != -1) _posResults[positionSnapshots] = Labels.EvolutionPercent;
-                                            string evolPercentValue = FormatHelper.FormatPercent(curValue - prevValue);
+                                            string evolPercentValue = (curValue - prevValue).HasValue || format ? FormatHelper.FormatPercent(curValue - prevValue) : "0";
                                             results.Add(Tuple.Create(_posResults[0], _posResults[1], _posResults[2], _posResults[3]), evolPercentValue);
                                             break;
                                         default:
@@ -1577,7 +1586,7 @@ namespace CastReporting.Reporting.Helper
                                     }
                                     catch (KeyNotFoundException)
                                     {
-                                        data = Constants.No_Value;
+                                        data = format ? Constants.No_Value : "0";
                                     }
                                     rowData.Add(data);
                                 }
@@ -1592,7 +1601,7 @@ namespace CastReporting.Reporting.Helper
                                 }
                                 catch (KeyNotFoundException)
                                 {
-                                    data = Constants.No_Value;
+                                    data = format ? Constants.No_Value : "0";
                                 }
                                 rowData.Add(data);
                             }
@@ -1617,7 +1626,7 @@ namespace CastReporting.Reporting.Helper
                                 }
                                 catch (KeyNotFoundException)
                                 {
-                                    data = Constants.No_Value;
+                                    data = format ? Constants.No_Value : "0";
                                 }
                                 rowData.Add(data);
                             }
@@ -1632,7 +1641,7 @@ namespace CastReporting.Reporting.Helper
                             }
                             catch (KeyNotFoundException)
                             {
-                                data = Constants.No_Value;
+                                data = format ? Constants.No_Value : "0";
                             }
                             rowData.Add(data);
                         }
@@ -1653,13 +1662,26 @@ namespace CastReporting.Reporting.Helper
                 }
             }
 
+            // a compliance score is a percentage (0 to 100) whereas the axis of the graph is usually defined for grades (0 to 4)
+            // only for metrics with current/previous values, the scale of evolutions or of custom expressions cannot be known
+            GraphOptions graphOptions = null;
+            if (compliance && !format && customExpressions.Count == 0 && violations.Count == 0 && criticalViolations.Count == 0 && omgTechDebt.Count == 0
+                && (snapshotConfiguration == null || !(snapshotConfiguration.Contains("EVOL") || snapshotConfiguration.Contains("EVOL_PERCENT"))))
+            {
+                graphOptions = new GraphOptions
+                {
+                    AxisConfiguration = new AxisDefinition { VerticalAxisMinimal = 0, VerticalAxisMaximal = 100 }
+                };
+            }
+
             var resultTable = new TableDefinition
             {
                 HasRowHeaders = false,
                 HasColumnHeaders = true,
                 NbRows = cntRow,
                 NbColumns = cntCol + 1,
-                Data = rowData
+                Data = rowData,
+                GraphOptions = graphOptions
             };
             return resultTable;
 

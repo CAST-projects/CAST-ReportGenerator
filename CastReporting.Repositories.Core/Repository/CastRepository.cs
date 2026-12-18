@@ -158,8 +158,9 @@ namespace CastReporting.Repositories
                     serializer.ReadObject(ms);
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                LogHelper.LogWarn($"Service check failed for {requestUrl}: {ex.GetType().Name} - {ex.Message}", ex);
                 return false;
             }
 
@@ -575,10 +576,10 @@ namespace CastReporting.Repositories
             string query = _query_result_quality_standards_rules;
 
             if (!string.IsNullOrEmpty(modulesParam))
-                query = query + "&modules=({3})";
+                query = query + "&modules=({2})";
 
             if (!string.IsNullOrEmpty(technologiesParam))
-                query = query + "&technologies=({4})";
+                query = query + "&technologies=({3})";
 
             if (evolutionSummary)
                 query = query + "&select=(violationRatio,evolutionSummary,omgTechnicalDebt)";
