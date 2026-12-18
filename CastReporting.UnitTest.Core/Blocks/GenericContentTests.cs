@@ -295,8 +295,8 @@ namespace CastReporting.UnitTest.Blocks
         {
             var rd = BlkData.Rd();
             var opts = new Dictionary<string, string> { { "COL1", "CUSTOM_EXPRESSIONS" }, { "ROW1", "SNAPSHOTS" }, { "CUSTOM_EXPRESSIONS", "a+b" } };
-            // without PARAMS the evaluation of the expression fails
-            Assert.ThrowsException<IndexOutOfRangeException>(() => GenericContent.Content(rd, opts, true));
+            // without PARAMS the expression cannot be evaluated: no data, no exception
+            Assert.IsNotNull(GenericContent.Content(rd, opts, true));
             var noExpr = new Dictionary<string, string> { { "COL1", "CUSTOM_EXPRESSIONS" }, { "ROW1", "SNAPSHOTS" }, { "PARAMS", "QR a" }, { "a", "60017" } };
             Assert.ThrowsException<ArgumentOutOfRangeException>(() => GenericContent.Content(rd, noExpr, true));
             var bogusType = new Dictionary<string, string> { { "COL1", "BOGUS" }, { "ROW1", "SNAPSHOTS" } };

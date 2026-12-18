@@ -91,6 +91,20 @@ namespace CastReporting.UnitTest.BllCore
         }
 
         [TestMethod]
+        public void SetQualityIndicators_WebExceptionWithoutPreviousResults_DoesNotThrow()
+        {
+            var s = BllData.Snap("S/1");
+            _repo.Throws("GetResultsQualityIndicators", new WebException("qi"));
+            using (var bll = Bll(_cnx, s))
+            {
+                var ignored = bll.SetQualityIndicators();
+                CollectionAssert.Contains(ignored, "S/1");
+            }
+            Assert.IsNotNull(s.BusinessCriteriaResults);
+            Assert.IsNotNull(s.TechnicalCriteriaResults);
+        }
+
+        [TestMethod]
         public void SetModules_FillsAndIgnoresOnWebException()
         {
             var ok = BllData.Snap("S/ok");

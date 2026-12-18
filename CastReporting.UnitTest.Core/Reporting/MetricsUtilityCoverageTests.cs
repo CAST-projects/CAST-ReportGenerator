@@ -126,6 +126,21 @@ namespace CastReporting.UnitTest.Reporting
         }
 
         [TestMethod]
+        public void TestGroupValuesProduceOneRowPerComponent()
+        {
+            var headers = new[] { Labels.RuleName, Labels.ObjectName, Labels.IFPUG_ObjectType, Labels.Status, Labels.Priority, Labels.AssociatedValue, Labels.FilePath, Labels.StartLine, Labels.EndLine };
+            var explorer = new FakeSnapshotExplorer
+            {
+                AssociatedValue = new AssociatedValue { Type = "group" },
+                AssociatedValueGroup = new AssociatedValueGroup { Values = new[] { new[] { Book("A", 1, 2), Book("B", 3, 4) } } }
+            };
+            var rows = MetricsUtility.PopulateViolationsBookmarksRow(Data(explorer), new List<Violation> { Viol() }, new HeaderDefinition(headers), "7424");
+            Assert.AreEqual(2 * headers.Length, rows.Count, "one row per component of the group");
+            Assert.AreEqual("A", rows[6]);
+            Assert.AreEqual("B", rows[headers.Length + 6]);
+        }
+
+        [TestMethod]
         public void TestBookmarksWithoutTypedComponent()
         {
             var explorer = new FakeSnapshotExplorer { TypedComponent = null };

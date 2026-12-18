@@ -60,6 +60,15 @@ namespace CastReporting.UnitTest.BllCore
         }
 
         [TestMethod]
+        public void IsRGVersionLatest_VersionWithoutSuffix()
+        {
+            _server.Routes[Route] = "{\"version\":\"999.0.0\"}";
+            Assert.IsFalse(ExtendBLL.IsRGVersionLatest());
+            _server.Routes[Route] = "{\"version\":\"0.0.1\"}";
+            Assert.IsTrue(ExtendBLL.IsRGVersionLatest());
+        }
+
+        [TestMethod]
         public void Constructor_Works()
         {
             using (var bll = new ExtendBLL()) Assert.IsNotNull(bll);

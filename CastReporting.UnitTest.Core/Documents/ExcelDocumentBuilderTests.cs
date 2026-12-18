@@ -294,6 +294,27 @@ namespace CastReporting.UnitTest.Documents
         }
 
         [TestMethod]
+        public void TestHyperlinkFollowingARemovedHyperlinkIsMovedUp()
+        {
+            using (var tmp = new DocTempDir())
+            {
+                string path = tmp.PathOf("t.xlsx");
+                DocTemplates.CreateXlsx(path, (wb, wsp, sd) =>
+                {
+                    wsp.Worksheet.Append(new S.Hyperlinks(
+                        new S.Hyperlink { Reference = "A2", Location = "a" },   // on the deleted row: removed
+                        new S.Hyperlink { Reference = "A4", Location = "b" })); // right after: must move up
+                }, Cell("A1", "one"), Cell("A2", "two"), Cell("A3", "three"));
+                using (var doc = SpreadsheetDocument.Open(path, true))
+                {
+                    var wsp = doc.WorkbookPart.WorksheetParts.Single();
+                    DocData.InvokeStatic(ExcelBuilderType, "UpdateHyperlinkReferences", wsp, 2U, true);
+                    Assert.AreEqual("A3", string.Join(",", wsp.Worksheet.Descendants<S.Hyperlink>().Select(h => h.Reference.Value).ToArray()));
+                }
+            }
+        }
+
+        [TestMethod]
         public void TestHyperlinksCollectionRemovedWhenEmptyAndNoMergeCells()
         {
             using (var tmp = new DocTempDir())
