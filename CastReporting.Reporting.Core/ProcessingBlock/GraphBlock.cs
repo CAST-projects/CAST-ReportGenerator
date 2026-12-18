@@ -405,11 +405,20 @@ namespace CastReporting.Reporting.Builder.BlockProcessing
                     var primaryVerticalAxis = p_c?.Descendants<ValueAxis>().FirstOrDefault(_ => "valAx".Equals(_.LocalName));
                     if (pContent.GraphOptions.AxisConfiguration.VerticalAxisMinimal.HasValue)
                     {
-                        if (primaryVerticalAxis != null) primaryVerticalAxis.Scaling.MinAxisValue.Val = DoubleValue.FromDouble(pContent.GraphOptions.AxisConfiguration.VerticalAxisMinimal.Value);
+                        // the element can be absent when the template chart has an automatic scale
+                        if (primaryVerticalAxis != null)
+                        {
+                            if (primaryVerticalAxis.Scaling.MinAxisValue == null) primaryVerticalAxis.Scaling.MinAxisValue = new MinAxisValue();
+                            primaryVerticalAxis.Scaling.MinAxisValue.Val = DoubleValue.FromDouble(pContent.GraphOptions.AxisConfiguration.VerticalAxisMinimal.Value);
+                        }
                     }
                     if (!pContent.GraphOptions.AxisConfiguration.VerticalAxisMaximal.HasValue) return;
                     // ReSharper disable once PossibleInvalidOperationException
-                    if (primaryVerticalAxis != null) primaryVerticalAxis.Scaling.MaxAxisValue.Val = DoubleValue.FromDouble(pContent.GraphOptions.AxisConfiguration.VerticalAxisMaximal.Value);
+                    if (primaryVerticalAxis != null)
+                    {
+                        if (primaryVerticalAxis.Scaling.MaxAxisValue == null) primaryVerticalAxis.Scaling.MaxAxisValue = new MaxAxisValue();
+                        primaryVerticalAxis.Scaling.MaxAxisValue.Val = DoubleValue.FromDouble(pContent.GraphOptions.AxisConfiguration.VerticalAxisMaximal.Value);
+                    }
 
                     #endregion Additionnal parameters
                 }

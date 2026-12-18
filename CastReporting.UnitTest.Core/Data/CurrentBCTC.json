@@ -78,6 +78,7 @@
         },
         "result": {
           "grade": 3.1934772018853566,
+          "score": 0.95,
           "evolutionSummary": {
             "criticalViolationsInNewAndModifiedCode": 2,
             "totalCriticalViolations": 14,
@@ -1081,6 +1082,7 @@
         },
         "result": {
           "grade": 1,
+          "score": 0.8,
           "evolutionSummary": {
             "totalCriticalViolations": 5,
             "addedCriticalViolations": 2,

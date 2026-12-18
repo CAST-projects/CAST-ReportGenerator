@@ -63,6 +63,52 @@ namespace CastReporting.UnitTest.Reporting.Graph
         }
 
         [TestMethod]
+        [DeploymentItem(@"Data/Snapshot_QIresults1.json", "Data")]
+        [DeploymentItem(@"Data/Snapshot_QIresults2.json", "Data")]
+        [DeploymentItem(@"Data/BusinessValue.json", "Data")]
+        [DeploymentItem(@"Data/BackFacts.json", "Data")]
+        public void TestContentCompliance()
+        {
+            /*
+             * Configuration : TABLE;TREND_METRIC_ID;QID=60017|61007|4656,SID=10151,BID=66061,COMPLIANCE=true
+             * Compliance applies to the BC/TC/QR of QID, the sizing measure and the background fact are unchanged.
+             * The stub always returns the first result of Snapshot_QIresults1.json, which has a compliance score of 0.5.
+             */
+            CastDate currentDate = new CastDate { Time = 1468360800000 };
+            CastDate previousDate = new CastDate { Time = 1463090400000 };
+
+            ReportData reportData = TestUtility.PrepareApplicationReportData("AppliAEP",
+                null, @"Data/Snapshot_QIresults1.json", "AED3/applications/3/snapshots/4", "Snap_v1.1.4", "v1.1.4", currentDate,
+                null, @"Data/Snapshot_QIresults2.json", "AED3/applications/3/snapshots/3", "Snap_v1.1.3", "v1.1.3", previousDate);
+
+            var component = new TrendMetricId();
+
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"QID", "60017|61007|4656"},
+                {"SID", "10151"},
+                {"BID", "66061"},
+                {"COMPLIANCE", "true"}
+            };
+            WSConnection connection = new WSConnection
+            {
+                Url = "http://tests/CAST-RESTAPI/rest/",
+                Login = "admin",
+                Password = "cast",
+                IsActive = true,
+                Name = "Default"
+            };
+            reportData.SnapshotExplorer = new SnapshotBLLStub(connection, reportData.CurrentSnapshot);
+
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { " ", "Total Quality Index", "Documentation - Bad Comments", "Avoid declaring throwing an exception and not throwing it", "Business Value" });
+            expectedData.AddRange(new List<string> { "42503", "50.0", "50.0", "50.0", "2" });
+            expectedData.AddRange(new List<string> { "42564", "50.0", "50.0", "50.0", "2" });
+            TestUtility.AssertTableContent(table, expectedData, 5, 3);
+        }
+
+        [TestMethod]
         [DeploymentItem(@"Data/DreamTeamSnap4Sample12.json", "Data")]
         [DeploymentItem(@"Data/DreamTeamSnap1Sample12.json", "Data")]
         public void TestSizingMeasure()

@@ -2,6 +2,7 @@
 using CastReporting.Reporting.ReportingModel;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CastReporting.UnitTest.Reporting.Graph
 {
@@ -231,6 +232,73 @@ namespace CastReporting.UnitTest.Reporting.Graph
             expectedData.AddRange(new List<string> { "LOCs", "104851" });
             TestUtility.AssertTableContent(table, expectedData, 2, 2);
 
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        public void TestComplianceBC()
+        {
+            /*
+             * Configuration : TABLE;RADAR_METRIC_ID;ID=60013|60014,SNAPSHOT=CURRENT,COMPLIANCE=true
+             * @"Data/Sample1Current.json" => compliance scores: 60013 = 0.8454, 60014 = 0.2596
+             */
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, null, null, null, null);
+            var component = new RadarMetricId();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"ID", "60013|60014"},
+                {"SNAPSHOT", "CURRENT"},
+                {"COMPLIANCE", "true"}
+            };
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { null, "V-1.5.0_Sprint 2_2" });
+            expectedData.AddRange(new List<string> { "Rbst", "84.5" });
+            expectedData.AddRange(new List<string> { "Efcy", "26" });
+            TestUtility.AssertTableContent(table, expectedData, 2, 3);
+
+            // the axis is set for percentages
+            Assert.IsTrue(table.GraphOptions.HasConfiguration);
+            Assert.AreEqual(0, table.GraphOptions.AxisConfiguration.VerticalAxisMinimal);
+            Assert.AreEqual(100, table.GraphOptions.AxisConfiguration.VerticalAxisMaximal);
+
+            // without compliance : grades and no axis definition
+            config.Remove("COMPLIANCE");
+            table = component.Content(reportData, config);
+            expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { null, "V-1.5.0_Sprint 2_2" });
+            expectedData.AddRange(new List<string> { "Rbst", "3.1934772018853566" });
+            expectedData.AddRange(new List<string> { "Efcy", "2.590669368680213" });
+            TestUtility.AssertTableContent(table, expectedData, 2, 3);
+            Assert.IsNull(table.GraphOptions);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/CurrentBCTC.json", "Data")]
+        public void TestComplianceTCQR()
+        {
+            /*
+             * Configuration : TABLE;RADAR_METRIC_ID;ID=60013|61001|7424,SNAPSHOT=CURRENT,COMPLIANCE=true
+             * @"Data/CurrentBCTC.json" => compliance scores: BC 60013 = 0.95, TC 61001 = 0.5, QR 7424 = 0.8
+             */
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/CurrentBCTC.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, null, null, null, null);
+            var component = new RadarMetricId();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"ID", "60013|61001|7424"},
+                {"SNAPSHOT", "CURRENT"},
+                {"COMPLIANCE", "true"}
+            };
+            var table = component.Content(reportData, config);
+            Assert.AreEqual(4, table.NbRows);
+            var data = table.Data.ToList();
+            Assert.AreEqual("95", data[3]);
+            Assert.AreEqual("50", data[5]);
+            Assert.AreEqual("80", data[7]);
         }
 
     }
