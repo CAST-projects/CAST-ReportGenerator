@@ -270,7 +270,8 @@
           "critical": true
         },
         "result": {
-          "grade": 1
+          "grade": 1,
+          "score": 0.8
         },
         "technologyResults": [],
         "moduleResults": [],

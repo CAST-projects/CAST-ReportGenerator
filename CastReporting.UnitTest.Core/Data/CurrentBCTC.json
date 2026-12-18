@@ -207,6 +207,7 @@
         },
         "result": {
           "grade": 1,
+          "score": 0.5,
           "evolutionSummary": {
             "totalCriticalViolations": 7,
             "addedCriticalViolations": 0,

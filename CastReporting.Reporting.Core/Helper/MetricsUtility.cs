@@ -184,28 +184,31 @@ namespace CastReporting.Reporting.Helper
                         if (module == null && string.IsNullOrEmpty(technology))
                         {
                             result = snapshot.QualityRulesResults?.Where(_ => _.Reference.Key == int.Parse(metricId))
-                                .Select(_ => _.DetailResult.Grade).FirstOrDefault();
+                                .Select(_ => compliance ? _.DetailResult.Score : _.DetailResult.Grade).FirstOrDefault();
                         }
                         else if (module != null && string.IsNullOrEmpty(technology))
                         {
-                            result = snapshot.QualityRulesResults?.Where(_ => _.Reference.Key == int.Parse(metricId) && _.ModulesResult != null)
+                            var detailresult = snapshot.QualityRulesResults?.Where(_ => _.Reference.Key == int.Parse(metricId) && _.ModulesResult != null)
                                 .SelectMany(_ => _.ModulesResult)
-                                .FirstOrDefault(_ => _.Module.Id == module.Id && _.DetailResult != null)?.DetailResult.Grade;
+                                .FirstOrDefault(_ => _.Module.Id == module.Id && _.DetailResult != null)?.DetailResult;
+                            result = compliance ? detailresult?.Score : detailresult?.Grade;
                         }
                         else if (module == null && !string.IsNullOrEmpty(technology))
                         {
-                            result = snapshot.QualityRulesResults?.Where(_ => _.Reference.Key == int.Parse(metricId) && _.TechnologyResult != null)
+                            var detailresult = snapshot.QualityRulesResults?.Where(_ => _.Reference.Key == int.Parse(metricId) && _.TechnologyResult != null)
                                 .SelectMany(_ => _.TechnologyResult)
-                                .FirstOrDefault(_ => _.Technology == technology && _.DetailResult != null)?.DetailResult.Grade;
+                                .FirstOrDefault(_ => _.Technology == technology && _.DetailResult != null)?.DetailResult;
+                            result = compliance ? detailresult?.Score : detailresult?.Grade;
                         }
                         else if (module != null && !string.IsNullOrEmpty(technology))
                         {
-                            result = snapshot.QualityRulesResults?.Where(_ => _.Reference.Key == int.Parse(metricId) && _.ModulesResult != null)
+                            var detailresult = snapshot.QualityRulesResults?.Where(_ => _.Reference.Key == int.Parse(metricId) && _.ModulesResult != null)
                                 .SelectMany(_ => _.ModulesResult)
                                 .FirstOrDefault(_ => _.Module.Id == module.Id && _.TechnologyResults != null)?.TechnologyResults
-                                .FirstOrDefault(_ => _.Technology == technology && _.DetailResult != null)?.DetailResult.Grade;
+                                .FirstOrDefault(_ => _.Technology == technology && _.DetailResult != null)?.DetailResult;
+                            result = compliance ? detailresult?.Score : detailresult?.Grade;
                         }
-                        resStr = result?.ToString("N2") ?? (format ? Constants.No_Value : "0");
+                        resStr = result == null ? (format ? Constants.No_Value : "0") : compliance ? FormatHelper.FormatPercent(result, false) : result?.ToString("N2");
 
                         break;
                     case MetricType.SizingMeasure:
@@ -1035,7 +1038,7 @@ namespace CastReporting.Reporting.Helper
             public dynamic _ { get; set; }
         }
 
-        private static ScriptState<object> ExecuteScript(ReportData reportData, Dictionary<string, string> options, string[] lstParams, Snapshot snapshot, string expr, Module module, string technology)
+        private static ScriptState<object> ExecuteScript(ReportData reportData, Dictionary<string, string> options, string[] lstParams, Snapshot snapshot, string expr, Module module, string technology, bool compliance = false)
         {
             dynamic expando = new ExpandoObject();
             var dictionary = (IDictionary<string, object>)expando;
@@ -1049,7 +1052,8 @@ namespace CastReporting.Reporting.Helper
                 if (string.IsNullOrEmpty(_id))
                     continue;
 
-                double? _value = GetMetricNameAndResult(reportData, snapshot, _id, module, technology, true)?.result;
+                // with compliance, the value of a BC/TC/QR is its compliance score (0 to 1) instead of its grade
+                double? _value = GetMetricNameAndResult(reportData, snapshot, _id, module, technology, true, compliance)?.result;
                 if (_value == null) continue;
 
                 dictionary.Add(param, _value);
@@ -1071,11 +1075,11 @@ namespace CastReporting.Reporting.Helper
             return script.RunAsync(g).Result;
         }
 
-        public static string CustomExpressionEvaluation(ReportData reportData, Dictionary<string, string> options, string[] lstParams, Snapshot snapshot, string expr, string metricFormat, Module module, string technology, bool portfolio = false)
+        public static string CustomExpressionEvaluation(ReportData reportData, Dictionary<string, string> options, string[] lstParams, Snapshot snapshot, string expr, string metricFormat, Module module, string technology, bool portfolio = false, bool compliance = false)
         {
             try
             {
-                var r = ExecuteScript(reportData, options, lstParams, snapshot, expr, module, technology);
+                var r = ExecuteScript(reportData, options, lstParams, snapshot, expr, module, technology, compliance);
                 double? res = (double)r.ReturnValue;
                 if (metricFormat.Equals("graph"))
                 {

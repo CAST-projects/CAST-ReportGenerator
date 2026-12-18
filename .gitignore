@@ -232,3 +232,4 @@ Setup/ReportGeneratorSetup.exe
 /.vs/VSWorkspaceState.json
 /CastReporting.Reporting.Core/Templates/Application/Component library/Delta_comp.pptx
 /nul
+/.github/copilot-instructions.md
