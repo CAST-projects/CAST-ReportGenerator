@@ -425,6 +425,7 @@ namespace CastReporting.UnitTest.Reporting.Tables
         }
 
         [TestMethod]
+        [DeploymentItem(@"Data/Violations4722_60017.json", "Data")]
         [DeploymentItem(@"Data/Violations7424_60017.json", "Data")]
         [DeploymentItem(@"Data/Violations7846_60016.json", "Data")]
         [DeploymentItem(@"Data/CurrentBCresults.json", "Data")]
