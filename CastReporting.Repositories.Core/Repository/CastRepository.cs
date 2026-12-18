@@ -576,10 +576,10 @@ namespace CastReporting.Repositories
             string query = _query_result_quality_standards_rules;
 
             if (!string.IsNullOrEmpty(modulesParam))
-                query = query + "&modules=({3})";
+                query = query + "&modules=({2})";
 
             if (!string.IsNullOrEmpty(technologiesParam))
-                query = query + "&technologies=({4})";
+                query = query + "&technologies=({3})";
 
             if (evolutionSummary)
                 query = query + "&select=(violationRatio,evolutionSummary,omgTechnicalDebt)";
