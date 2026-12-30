@@ -14,12 +14,17 @@
  *
  */
 using CastReporting.Domain;
+using CastReporting.Mediation;
 using CastReporting.Mediation.Interfaces;
 using CastReporting.Repositories;
 using CastReporting.Repositories.Core.Repository;
 using CastReporting.Repositories.Interfaces;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.ExceptionServices;
+using System.Threading.Tasks;
 
 namespace CastReporting.BLL
 {
@@ -32,6 +37,32 @@ namespace CastReporting.BLL
         private static readonly Dictionary<string, CastRepository> _repoCache = new Dictionary<string, CastRepository>();
 
         protected static ICastProxy Client;
+
+        /// <summary>
+        /// Number of requests sent at the same time to the REST API, set from the reporting parameters.
+        /// The limit is enforced by RequestThrottle; the loops calling the API use as many threads.
+        /// </summary>
+        public static int ParallelRequests
+        {
+            get => RequestThrottle.Limit;
+            set => RequestThrottle.Limit = value;
+        }
+
+        /// <summary>
+        /// Runs the action for each item, ParallelRequests at a time. The repository must have been created before.
+        /// </summary>
+        protected static void RunInParallel<T>(IEnumerable<T> items, Action<T> action)
+        {
+            try
+            {
+                Parallel.ForEach(items.ToList(), new ParallelOptions { MaxDegreeOfParallelism = ParallelRequests }, action);
+            }
+            catch (AggregateException ex)
+            {
+                // callers expect the same exception as with a sequential loop
+                ExceptionDispatchInfo.Capture(ex.InnerExceptions[0]).Throw();
+            }
+        }
 
         /// <summary>
         /// 
@@ -50,6 +81,17 @@ namespace CastReporting.BLL
                 connection.Password?.GetHashCode().ToString(),
                 connection.ApiKey.ToString(),
                 connection.ServerCertificateValidation.ToString());
+        }
+
+        /// <summary>
+        /// Returns the cached value, or fetches it. A null value (e.g. the request failed) is not cached.
+        /// </summary>
+        protected static T GetCached<T>(ConcurrentDictionary<string, T> cache, string key, Func<T> fetch) where T : class
+        {
+            if (cache.TryGetValue(key, out T value)) return value;
+            value = fetch();
+            if (value != null) cache.TryAdd(key, value);
+            return value;
         }
 
         protected ICastRepsitory GetRepository()

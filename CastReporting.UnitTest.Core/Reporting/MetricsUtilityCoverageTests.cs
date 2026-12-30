@@ -179,6 +179,9 @@ namespace CastReporting.UnitTest.Reporting
             public List<Contributor> Contributors = new List<Contributor>();
             public IEnumerable<RuleDetails> GetRulesDetails(string domain, int businessCriteria, long snapshotId) { return Rules; }
             public IEnumerable<Contributor> GetCriteriaContributors(string domain, string technicalCriteria, long snapshotHRef) { return Contributors; }
+            public void PrefetchRules(string domain, IEnumerable<string> ruleIds) { }
+            public void PrefetchCriteriaContributors(string domain, IEnumerable<string> criteriaIds, long snapshotId) { }
+
             public RuleDescription GetSpecificRule(string domain, string ruleId) { throw new NotImplementedException(); }
             public IEnumerable<StandardTag> GetQualityStandardTagsApplicabilityByCategory(string domain, string category) { throw new NotImplementedException(); }
             public IEnumerable<Result> GetRulesViolations(string snapshotHRef, string ruleId) { throw new NotImplementedException(); }

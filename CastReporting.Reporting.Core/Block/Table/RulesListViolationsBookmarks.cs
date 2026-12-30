@@ -7,6 +7,7 @@ using CastReporting.Reporting.Builder.BlockProcessing;
 using CastReporting.Reporting.Core.Languages;
 using CastReporting.Reporting.Helper;
 using CastReporting.Reporting.ReportingModel;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -75,17 +76,34 @@ namespace CastReporting.Reporting.Block.Table
                 bool hasPreviousSnapshot = reportData.PreviousSnapshot != null;
                 bool displaySourceCode = options.GetOption("WITHCODELINES", "Y").Equals("Y");
 
+                reportData.RuleExplorer.PrefetchRules(reportData.Application.DomainId, qualityRules);
+
+                // rules which have violations to describe
+                var rules = new List<Tuple<string, RuleDescription, ViolStatMetricIdDTO>>();
                 foreach (string _metric in qualityRules)
                 {
                     RuleDescription rule = reportData.RuleExplorer.GetSpecificRule(reportData.Application.DomainId, _metric);
-                    string ruleName = rule?.Name;
-                    if (ruleName == null) continue;
+                    if (rule?.Name == null) continue;
                     if (!int.TryParse(_metric, out int metricId)) continue;
                     ViolStatMetricIdDTO violStats = RulesViolationUtility.GetViolStat(reportData.CurrentSnapshot, metricId);
-                    if (violStats == null) continue;
-
                     // if no violations, do not display anything for this rule
-                    if (violStats.TotalViolations < 1) continue;
+                    if (violStats == null || violStats.TotalViolations < 1) continue;
+                    rules.Add(Tuple.Create(_metric, rule, violStats));
+                }
+
+                // load the data of the violations of all the rules at once: many rules have only a few violations
+                List<List<Violation>> violationsLists = reportData.SnapshotExplorer.GetViolationsListsIDbyBC(reportData.CurrentSnapshot.Href,
+                    rules.Select(_ => _.Item1).ToList(), bcId, nbLimitTop, "$all");
+                MetricsUtility.PrefetchViolationsBookmarks(reportData, null,
+                    violationsLists.SelectMany((violations, i) => (violations ?? new List<Violation>()).Select(v => Tuple.Create(v, rules[i].Item1))),
+                    displaySourceCode);
+
+                for (int i = 0; i < rules.Count; i++)
+                {
+                    string _metric = rules[i].Item1;
+                    RuleDescription rule = rules[i].Item2;
+                    ViolStatMetricIdDTO violStats = rules[i].Item3;
+                    string ruleName = rule.Name;
 
                     rowData.Add("");
                     cellidx++;
@@ -108,9 +126,9 @@ namespace CastReporting.Reporting.Block.Table
                             break;
                     }
 
-                    IEnumerable<Violation> results = reportData.SnapshotExplorer.GetViolationsListIDbyBC(reportData.CurrentSnapshot.Href, _metric, bcId, nbLimitTop, "$all");
+                    List<Violation> results = violationsLists[i];
                     if (results == null) continue;
-                    var _violations = results as Violation[] ?? results.ToArray();
+                    var _violations = results.ToArray();
                     if (_violations.Length == 0) continue;
 
                     MetricsUtility.ViolationsBookmarksProperties violationsBookmarksProperties =
@@ -118,7 +136,7 @@ namespace CastReporting.Reporting.Block.Table
                     cellidx = MetricsUtility.PopulateViolationsBookmarks(reportData, violationsBookmarksProperties, cellidx, cellProps, displaySourceCode);
 
                     // Add empty lines for readability
-                    for (int i = 1; i < 5; i++)
+                    for (int line = 1; line < 5; line++)
                     {
                         rowData.Add("");
                         cellidx++;

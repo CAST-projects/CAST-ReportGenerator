@@ -6,6 +6,7 @@ using CastReporting.Reporting.Builder.BlockProcessing;
 using CastReporting.Reporting.Core.Languages;
 using CastReporting.Reporting.Helper;
 using CastReporting.Reporting.ReportingModel;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -59,12 +60,18 @@ namespace CastReporting.Reporting.Block.Table
                 const string bcId = "60017";
                 int nbLimitTop = options.GetIntOption("COUNT", 5);
 
-                foreach (string _metric in qualityRules)
+                List<string> ruleIds = qualityRules.Where(_ => int.TryParse(_, out int _)).ToList();
+                List<List<Violation>> violationsLists = reportData.SnapshotExplorer.GetViolationsListsIDbyBC(reportData.CurrentSnapshot.Href, ruleIds, bcId, nbLimitTop, "$all");
+
+                // load the data of the violations of all the rules at once: many rules have only a few violations
+                reportData.SnapshotExplorer.PrefetchViolationsData(reportData.CurrentSnapshot.DomainId, reportData.CurrentSnapshot.GetId(), reportData.CurrentSnapshot.Id.ToString(),
+                    violationsLists.SelectMany((violations, i) => (violations ?? new List<Violation>()).Select(v => Tuple.Create(v.Component.GetComponentId(), ruleIds[i]))));
+
+                for (int i = 0; i < ruleIds.Count; i++)
                 {
-                if (!int.TryParse(_metric, out int metricId)) continue;
-                    List<Violation> results = reportData.SnapshotExplorer.GetViolationsListIDbyBC(reportData.CurrentSnapshot.Href, _metric, bcId, nbLimitTop, "$all")?.ToList();
+                    List<Violation> results = violationsLists[i];
                     if (results == null || results.Count < 1) continue;
-                    rowData.AddRange(MetricsUtility.PopulateViolationsBookmarksRow(reportData, results, headers, _metric));
+                    rowData.AddRange(MetricsUtility.PopulateViolationsBookmarksRow(reportData, results, headers, ruleIds[i]));
                 }
 
                 if (rowData.Count <= 1)

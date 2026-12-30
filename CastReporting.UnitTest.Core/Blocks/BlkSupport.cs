@@ -65,6 +65,15 @@ namespace CastReporting.UnitTest.Blocks
         public IEnumerable<Component> GetComponents(string snapshotHref, string businessCriteria, int count) { return Components; }
         public IEnumerable<Component> GetComponentsByModule(string domainId, int moduleId, int snapshotId, string businessCriteria, int count) { return ComponentsByModule; }
         public IEnumerable<ComponentWithProperties> GetComponentsByProperties(string snapshotHref, int businessCriteria, string prop1, string prop2, string order1, string order2, int count) { return ComponentsByProperties; }
+        public List<List<Violation>> GetViolationsListsIDbyBC(string snapshotHref, IList<string> ruleIds, string bcId, int count, string technos)
+        {
+            return ruleIds.Select(ruleId => GetViolationsListIDbyBC(snapshotHref, ruleId, bcId, count, technos)?.ToList()).ToList();
+        }
+
+        public void PrefetchViolationsBookmarks(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics, bool withCodeLines) { }
+
+        public void PrefetchViolationsData(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics) { }
+
         public AssociatedValue GetAssociatedValue(string domainId, string componentId, string snapshotId, string metricId) { return AssociatedValue; }
         public AssociatedValuePath GetAssociatedValuePath(string domainId, string componentId, string snapshotId, string metricId) { return AssociatedValuePath; }
         public AssociatedValueGroup GetAssociatedValueGroup(string domainId, string componentId, string snapshotId, string metricId) { return AssociatedValueGroup; }
@@ -88,6 +97,9 @@ namespace CastReporting.UnitTest.Blocks
         public Func<string, int, long, IEnumerable<RuleDetails>> RulesDetailsFunc = (d, bc, s) => new List<RuleDetails>();
         public Func<string, string, long, IEnumerable<Contributor>> ContributorsFunc = (d, tc, s) => new List<Contributor>();
         public Func<string, string, string, string, string, IEnumerable<DeltaComponent>> DeltaFunc = (h, st, c, p, t) => new List<DeltaComponent>();
+
+        public void PrefetchRules(string domain, IEnumerable<string> ruleIds) { }
+        public void PrefetchCriteriaContributors(string domain, IEnumerable<string> criteriaIds, long snapshotId) { }
 
         public RuleDescription GetSpecificRule(string domain, string ruleId) { return SpecificRuleFunc(domain, ruleId); }
         public IEnumerable<StandardTag> GetQualityStandardTagsApplicabilityByCategory(string domain, string category) { return TagsByCategoryFunc(domain, category); }

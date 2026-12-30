@@ -795,6 +795,18 @@ namespace CastReporting.Reporting.Helper
             }
         }
 
+        /// <summary>
+        /// Loads in parallel the data of the violations before they are described one by one by PopulateViolationsBookmarks
+        /// </summary>
+        public static void PrefetchViolationsBookmarks(ReportData reportData, string ruleName, IEnumerable<Tuple<Violation, string>> violationsAndMetrics, bool withCodeLines)
+        {
+            if (reportData.CurrentSnapshot == null) return;
+            bool isActionPlan = ruleName == "actionPlan" || ruleName == "actionPlanPriority";
+            reportData.SnapshotExplorer.PrefetchViolationsBookmarks(reportData.CurrentSnapshot.DomainId, reportData.CurrentSnapshot.GetId(), reportData.CurrentSnapshot.Id.ToString(),
+                violationsAndMetrics.Select(_ => Tuple.Create(_.Item1.Component.GetComponentId(), isActionPlan ? _.Item1.RulePattern.Href.Split('/').Last() : _.Item2)),
+                withCodeLines);
+        }
+
         public static int PopulateViolationsBookmarks(ReportData reportData, ViolationsBookmarksProperties violationsBookmarksProperties, int cellidx, List<CellAttributes> cellProps, bool withCodeLines)
         {
             Violation[] violations = violationsBookmarksProperties.Violations;
@@ -805,6 +817,7 @@ namespace CastReporting.Reporting.Helper
             string domainId = violationsBookmarksProperties.DomainId;
             string snapshotId = violationsBookmarksProperties.SnapshotId;
             string metric = violationsBookmarksProperties.Metric;
+            PrefetchViolationsBookmarks(reportData, ruleName, violations.Select(v => Tuple.Create(v, metric)), withCodeLines);
             foreach (Violation _violation in violations)
             {
                 // rule name is empty if violations comes from action plan (where every action can have a different rule
@@ -1207,6 +1220,9 @@ namespace CastReporting.Reporting.Helper
             string snapshotId = reportData.CurrentSnapshot.Id.ToString();
             string status = string.Empty;
             string assoValue = string.Empty;
+            bool isActionPlan = ruleId == "actionPlan" || ruleId == "actionPlanPriority";
+            reportData.SnapshotExplorer.PrefetchViolationsData(domainId, reportData.CurrentSnapshot.GetId(), snapshotId,
+                results.Select(v => Tuple.Create(v.Component.GetComponentId(), isActionPlan ? v.RulePattern.Href.Split('/').Last() : ruleId)));
             foreach (Violation _violation in results)
             {
                 if (hasPreviousSnapshot)

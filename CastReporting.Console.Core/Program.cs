@@ -39,6 +39,7 @@ namespace CastReporting.Console
             LogHelper.SetPathLog(Path.Combine(SettingsBLL.GetApplicationPath(), "Logs"));
 
             SetCulture();
+            BaseBLL.ParallelRequests = SettingsBLL.GetSetting().ReportingParameter.NbParallelRequests;
 
             LogHelper.LogInfo("Application started.");
 

@@ -285,6 +285,9 @@
   <data name="toolTipTemplateLb" xml:space="preserve">
     <value>Vous pouvez double cliquer sur les modèles pour les ouvrir. Vous pourrez alors les modifier.</value>
   </data>
+  <data name="lblParallelRequests" xml:space="preserve">
+    <value>Requêtes parallèles</value>
+  </data>
   <data name="lblLanguage" xml:space="preserve">
     <value>Langue</value>
   </data>

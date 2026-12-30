@@ -156,6 +156,7 @@ namespace CastReporting.UnitTest.Infra
                 ["AADURL"] = p => p.AADURL = "x",
                 ["CultureName"] = p => p.CultureName = "x",
                 ["ServerCertificateValidation"] = p => p.ServerCertificateValidation = "x",
+                ["NbParallelRequests"] = p => p.NbParallelRequests = 3,
                 ["ExtendUrl"] = p => p.ExtendUrl = "x",
             };
 

@@ -234,11 +234,15 @@ namespace CastReporting.Mediation
                     _currentComplexity = pComplexity;
 
                     var requestWatch = new Stopwatch();
-                    requestWatch.Start();
-                    var response = _httpClient.SendAsync(request).GetAwaiter().GetResult();
-                    response.EnsureSuccessStatusCode();
-                    result = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-                    requestWatch.Stop();
+                    result = RequestThrottle.Run(() =>
+                    {
+                        requestWatch.Start(); // the time spent waiting for a free slot is not counted
+                        var response = _httpClient.SendAsync(request).GetAwaiter().GetResult();
+                        response.EnsureSuccessStatusCode();
+                        string content = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                        requestWatch.Stop();
+                        return content;
+                    });
                     _request = request;
                     _currentComplexity = previousComplexity;
 

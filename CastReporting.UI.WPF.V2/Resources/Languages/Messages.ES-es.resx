@@ -285,6 +285,9 @@
   <data name="toolTipTemplateLb" xml:space="preserve">
     <value>Haga doble clic en cualquiera de las plantillas para abrir el archivo relacionado y editarlo.</value>
   </data>
+  <data name="lblParallelRequests" xml:space="preserve">
+    <value>Peticiones paralelas</value>
+  </data>
   <data name="lblLanguage" xml:space="preserve">
     <value>Lenguaje</value>
   </data>

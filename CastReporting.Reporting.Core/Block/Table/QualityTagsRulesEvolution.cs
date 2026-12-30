@@ -130,6 +130,9 @@ namespace CastReporting.Reporting.Block.Table
                             tcResults = tcResults.OrderByDescending(_ => _.DetailResult.Score).ToList();
                         }
                     }
+                    // all the criteria and rules are displayed: load them in parallel beforehand
+                    if (limit == -1) PrefetchRulesOfCriteria(reportData, tcResults, showDescription, showNoViolationRules);
+
                     foreach (ApplicationResult tcres in tcResults)
                     {
                         if (FormatTableHelper.limitReached(data.Count, headers.Count, limit))
@@ -269,10 +272,31 @@ namespace CastReporting.Reporting.Block.Table
             return cellidx;
         }
 
+        private static void PrefetchRulesOfCriteria(ReportData reportData, List<ApplicationResult> criteriaResults, bool showDescription, bool showNoViolations)
+        {
+            string domainId = reportData.CurrentSnapshot.DomainId;
+            long snapshotId = reportData.CurrentSnapshot.Id;
+            List<string> criteriaIds = criteriaResults.Select(_ => _.Reference.Key.ToString()).ToList();
+            reportData.RuleExplorer.PrefetchCriteriaContributors(domainId, criteriaIds, snapshotId);
+            if (!showDescription) return;
+
+            var rulesIds = new HashSet<int?>(criteriaIds.SelectMany(id => reportData.RuleExplorer.GetCriteriaContributors(domainId, id, snapshotId)).Select(_ => _.Key));
+            PrefetchDescriptions(reportData, reportData.CurrentSnapshot.QualityRulesResults.Where(_ => rulesIds.Contains(_.Reference.Key)), showNoViolations);
+        }
+
+        private static void PrefetchDescriptions(ReportData reportData, IEnumerable<ApplicationResult> rulesResults, bool showNoViolations)
+        {
+            reportData.RuleExplorer.PrefetchRules(reportData.Application.DomainId, rulesResults
+                .Where(_ => _.DetailResult != null && (showNoViolations || _.DetailResult.ViolationRatio?.FailedChecks != 0))
+                .Select(_ => _.Reference.Key.ToString()));
+        }
+
         private static int AddRowsForRules(ReportData reportData, string indicatorName, string lbltotal, string lbladded, string lblremoved, bool showDescription, List<CellAttributes> cellProps, int cellidx, HeaderDefinition headers, List<string> data, List<ApplicationResult> rulesResults, bool showNoViolations, int limit, bool showCompliance, bool showEvolution)
         {
             if (rulesResults?.Count > 0)
             {
+                if (showDescription && limit == -1) PrefetchDescriptions(reportData, rulesResults, showNoViolations);
+
                 foreach (ApplicationResult qres in rulesResults)
                 {
                     if (FormatTableHelper.limitReached(data.Count, headers.Count, limit))

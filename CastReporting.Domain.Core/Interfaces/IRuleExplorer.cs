@@ -56,6 +56,13 @@ namespace CastReporting.Domain.Interfaces
         /// <param name="technology"></param>
         /// <returns>list of components with risk categories</returns>
 
+        /// <summary>
+        /// Loads beforehand the data which will be asked rule by rule or criterion by criterion (optimization only)
+        /// </summary>
+        void PrefetchRules(string domain, IEnumerable<string> ruleIds);
+
+        void PrefetchCriteriaContributors(string domain, IEnumerable<string> criteriaIds, long snapshotId);
+
         IEnumerable<DeltaComponent> GetDeltaComponents(string href, string status, string currentSnapshotId, string previousSnapshotId, string technology);
     }
 }

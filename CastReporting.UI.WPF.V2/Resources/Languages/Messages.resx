@@ -285,6 +285,9 @@
   <data name="toolTipTemplateLb" xml:space="preserve">
     <value>You can double click on any template to open the related file. Therefore, you will be able to edit the template.</value>
   </data>
+  <data name="lblParallelRequests" xml:space="preserve">
+    <value>Parallel requests</value>
+  </data>
   <data name="lblLanguage" xml:space="preserve">
     <value>Language</value>
   </data>

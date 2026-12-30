@@ -192,6 +192,9 @@
   <data name="lblItemSpanish" xml:space="preserve">
     <value>西班牙语</value>
   </data>
+  <data name="lblParallelRequests" xml:space="preserve">
+    <value>并行请求数</value>
+  </data>
   <data name="lblLanguage" xml:space="preserve">
     <value>语言</value>
   </data>

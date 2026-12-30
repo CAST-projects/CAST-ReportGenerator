@@ -14,6 +14,8 @@
  *
  */
 using CastReporting.BLL;
+using CastReporting.Mediation;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -190,6 +192,29 @@ namespace CastReporting.UI.WPF.Core.ViewModel
         }
 
         /// <summary>
+        /// Values proposed for the maximum number of requests sent at the same time to the REST API
+        /// </summary>
+        public List<int> ParallelRequestsChoices { get; } = Enumerable.Range(1, RequestThrottle.MaxLimit).ToList();
+
+        /// <summary>
+        /// Maximum number of requests sent at the same time to the REST API
+        /// </summary>
+        public int NbParallelRequests
+        {
+            get
+            {
+                int value = Setting.ReportingParameter.NbParallelRequests;
+                return value < 1 ? RequestThrottle.DefaultLimit : Math.Min(value, RequestThrottle.MaxLimit);
+            }
+            set
+            {
+                Setting.ReportingParameter.NbParallelRequests = value;
+
+                OnPropertyChanged("NbParallelRequests");
+            }
+        }
+
+        /// <summary>
         /// 
         /// </summary>      
         public CultureInfo Culture
@@ -258,6 +283,7 @@ namespace CastReporting.UI.WPF.Core.ViewModel
         public void SaveSettings()
         {
             SettingsBLL.SaveSetting(Setting);
+            BaseBLL.ParallelRequests = Setting.ReportingParameter.NbParallelRequests;
 
             MessageManager.OnSettingsSaved();
 

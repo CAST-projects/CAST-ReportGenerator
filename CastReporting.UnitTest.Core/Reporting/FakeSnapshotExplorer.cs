@@ -2,6 +2,7 @@ using CastReporting.Domain;
 using CastReporting.Domain.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CastReporting.UnitTest.Reporting
 {
@@ -21,6 +22,15 @@ namespace CastReporting.UnitTest.Reporting
         public string LastMetricId;
         public List<string> StandardRules;
         public List<Result> BackgroundFacts = new List<Result>();
+
+        public List<List<Violation>> GetViolationsListsIDbyBC(string snapshotHref, IList<string> ruleIds, string bcId, int count, string technos)
+        {
+            return ruleIds.Select(ruleId => GetViolationsListIDbyBC(snapshotHref, ruleId, bcId, count, technos)?.ToList()).ToList();
+        }
+
+        public void PrefetchViolationsBookmarks(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics, bool withCodeLines) { }
+
+        public void PrefetchViolationsData(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics) { }
 
         public AssociatedValue GetAssociatedValue(string domainId, string componentId, string snapshotId, string metricId)
         {

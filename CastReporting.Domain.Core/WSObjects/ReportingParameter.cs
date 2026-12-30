@@ -89,6 +89,11 @@ namespace CastReporting.Domain
 
         public string ServerCertificateValidation { get; set; }
 
+        /// <summary>
+        /// Maximum number of requests sent at the same time to the REST API, from 1 to 10. 0 (not set) means the default value, 5.
+        /// </summary>
+        public int NbParallelRequests { get; set; }
+
         public string ExtendUrl { get; set; }
 
         /// <summary>
@@ -130,6 +135,7 @@ namespace CastReporting.Domain
                    AADURL == parameter.AADURL &&
                    CultureName == parameter.CultureName &&
                    ServerCertificateValidation == parameter.ServerCertificateValidation &&
+                   NbParallelRequests == parameter.NbParallelRequests &&
                    ExtendUrl == parameter.ExtendUrl;
         }
 
@@ -151,6 +157,7 @@ namespace CastReporting.Domain
             hash.Add(AADURL);
             hash.Add(CultureName);
             hash.Add(ServerCertificateValidation);
+            hash.Add(NbParallelRequests);
             hash.Add(ExtendUrl);
             return hash.ToHashCode();
         }

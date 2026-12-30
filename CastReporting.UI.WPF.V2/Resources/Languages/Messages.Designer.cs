@@ -297,6 +297,15 @@ namespace CastReporting.UI.WPF.Core.Resources.Languages {
         /// <summary>
         ///   Looks up a localized string similar to Language.
         /// </summary>
+        public static string lblParallelRequests {
+            get {
+                return ResourceManager.GetString("lblParallelRequests", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string.
+        /// </summary>
         public static string lblLanguage {
             get {
                 return ResourceManager.GetString("lblLanguage", resourceCulture);

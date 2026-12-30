@@ -19,6 +19,7 @@ using Cast.Util.Version;
 using CastReporting.Domain;
 using CastReporting.Domain.Interfaces;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -39,6 +40,28 @@ namespace CastReporting.BLL
         // ReSharper disable once FieldCanBeMadeReadOnly.Local
         // ReSharper disable once InconsistentNaming
         private Snapshot _Snapshot;
+
+        // The same component is often concerned by several violations and rules: keep the REST answers
+        // for the lifetime of this instance, i.e. one report generation. The cached objects are shared, don't modify them.
+        private readonly ConcurrentDictionary<string, TypedComponent> _typedComponents = new ConcurrentDictionary<string, TypedComponent>();
+        private readonly ConcurrentDictionary<string, AssociatedValue> _associatedValues = new ConcurrentDictionary<string, AssociatedValue>();
+        private readonly ConcurrentDictionary<string, AssociatedValuePath> _associatedValuePaths = new ConcurrentDictionary<string, AssociatedValuePath>();
+        private readonly ConcurrentDictionary<string, AssociatedValueGroup> _associatedValueGroups = new ConcurrentDictionary<string, AssociatedValueGroup>();
+        private readonly ConcurrentDictionary<string, AssociatedValueObject> _associatedValueObjects = new ConcurrentDictionary<string, AssociatedValueObject>();
+        private readonly ConcurrentDictionary<string, List<CodeFragment>> _codeFragments = new ConcurrentDictionary<string, List<CodeFragment>>();
+
+        private readonly ConcurrentDictionary<string, List<string>> _fileContents = new ConcurrentDictionary<string, List<string>>();
+
+        private static string CacheKey(params string[] ids)
+        {
+            return string.Join("|", ids);
+        }
+
+        private List<CodeFragment> GetCodeFragments(string domainId, string snapshotId, string componentId)
+        {
+            return GetCached(_codeFragments, CacheKey(domainId, snapshotId, componentId),
+                    () => GetRepository().GetSourceCode(domainId, snapshotId, componentId).ToList());
+        }
 
         /// <summary>
         /// 
@@ -141,8 +164,10 @@ namespace CastReporting.BLL
         {
             var castRepsitory = GetRepository();
             _Snapshot.QIBusinessCriterias = castRepsitory.GetConfBusinessCriteriaBySnapshot(_Snapshot.DomainId, _Snapshot.Id);
-            List<QIBusinessCriteria> fullQibusinesCriterias = _Snapshot.QIBusinessCriterias.Select(_ => castRepsitory.GetConfBusinessCriteria(_.HRef)).ToList();
-            _Snapshot.QIBusinessCriterias = fullQibusinesCriterias;
+            List<QIBusinessCriteria> criterias = _Snapshot.QIBusinessCriterias.ToList();
+            var fullQibusinesCriterias = new QIBusinessCriteria[criterias.Count];
+            RunInParallel(Enumerable.Range(0, criterias.Count), i => fullQibusinesCriterias[i] = castRepsitory.GetConfBusinessCriteria(criterias[i].HRef));
+            _Snapshot.QIBusinessCriterias = fullQibusinesCriterias.ToList();
         }
 
 
@@ -460,6 +485,18 @@ namespace CastReporting.BLL
 
         }
 
+        /// <summary>
+        /// Violations lists of several rules, requested in parallel. The lists are in the order of the rules.
+        /// </summary>
+        public List<List<Violation>> GetViolationsListsIDbyBC(string snapshotHref, IList<string> ruleIds, string bcId, int count, string technos)
+        {
+            var lists = new List<Violation>[ruleIds.Count];
+            GetRepository();
+            RunInParallel(Enumerable.Range(0, ruleIds.Count),
+                i => lists[i] = GetViolationsListIDbyBC(snapshotHref, ruleIds[i], bcId, count, technos)?.ToList());
+            return lists.ToList();
+        }
+
         public IEnumerable<Violation> GetRemovedViolationsbyBC(string snapshotHref, string bcId, int count, string criticity)
         {
             try
@@ -486,12 +523,161 @@ namespace CastReporting.BLL
             }
         }
 
+        /// <summary>
+        /// Loads in parallel into the caches the data needed to describe violations, so that the report rows
+        /// can then be built sequentially, in the same order, without waiting for the server.
+        /// This is only an optimization: whatever fails here is requested again when the row is built.
+        /// </summary>
+        /// <param name="domainId"></param>
+        /// <param name="typedSnapshotId">snapshot id used to get the component type</param>
+        /// <param name="snapshotId">snapshot id used for the findings and the source code</param>
+        /// <param name="componentsAndMetrics">component id and rule id of each violation</param>
+        public void PrefetchViolationsData(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics)
+        {
+            List<Tuple<string, string>> items = componentsAndMetrics.Distinct().ToList();
+            GetRepository(); // the repository cache is not thread safe: create the repository before going parallel
+
+            RunInParallel(items, item =>
+            {
+                try
+                {
+                    PrefetchViolationData(domainId, typedSnapshotId, snapshotId, item.Item1, item.Item2);
+                }
+                catch (Exception ex)
+                {
+                    LogHelper.LogInfo(ex.Message);
+                }
+            });
+        }
+
+        private void PrefetchViolationData(string domainId, string typedSnapshotId, string snapshotId, string componentId, string metricId)
+        {
+            GetTypedComponent(domainId, componentId, typedSnapshotId);
+            AssociatedValue value = GetAssociatedValue(domainId, componentId, snapshotId, metricId);
+            if (value == null) return;
+
+            bool needFilePath;
+            switch (value.Type)
+            {
+                case null:
+                case "integer":
+                    needFilePath = value.Bookmarks == null || !value.Bookmarks.Any();
+                    break;
+                case "path":
+                    var path = GetAssociatedValuePath(domainId, componentId, snapshotId, metricId)?.Values;
+                    needFilePath = path == null || !path.Any();
+                    break;
+                case "group":
+                    var group = GetAssociatedValueGroup(domainId, componentId, snapshotId, metricId)?.Values;
+                    needFilePath = group == null || !group.Any();
+                    break;
+                case "object":
+                    GetAssociatedValueObject(domainId, componentId, snapshotId, metricId);
+                    needFilePath = true;
+                    break;
+                case "text":
+                case "percentage":
+                    needFilePath = true;
+                    break;
+                default:
+                    needFilePath = false;
+                    break;
+            }
+            if (needFilePath) GetComponentFilePath(domainId, componentId, snapshotId);
+        }
+
+        /// <summary>
+        /// Same as PrefetchViolationsData, for the violations described with their bookmarks and source code.
+        /// </summary>
+        public void PrefetchViolationsBookmarks(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics, bool withCodeLines)
+        {
+            List<Tuple<string, string>> items = componentsAndMetrics.Distinct().ToList();
+            GetRepository(); // create the repository before going parallel
+
+            // the source code to read is only known once the values are loaded: it is requested in a second pass
+            var codeRequests = new ConcurrentDictionary<string, Action>();
+            RunInParallel(items, item => IgnoreFailure(() =>
+                PrefetchBookmarkValue(domainId, typedSnapshotId, snapshotId, item.Item1, item.Item2, withCodeLines, codeRequests)));
+            RunInParallel(codeRequests.Values, IgnoreFailure);
+        }
+
+        private static void IgnoreFailure(Action prefetch)
+        {
+            try
+            {
+                prefetch();
+            }
+            catch (Exception ex)
+            {
+                LogHelper.LogInfo(ex.Message);
+            }
+        }
+
+        private void PrefetchBookmarkValue(string domainId, string typedSnapshotId, string snapshotId, string componentId, string metricId,
+            bool withCodeLines, ConcurrentDictionary<string, Action> codeRequests)
+        {
+            GetTypedComponent(domainId, componentId, typedSnapshotId);
+            AssociatedValue value = GetAssociatedValue(domainId, componentId, snapshotId, metricId);
+            if (value == null) return;
+
+            // source code of the whole component, when there is no bookmark
+            void ComponentCode() => codeRequests.TryAdd(componentId, () => GetSourceCode(domainId, snapshotId, componentId, 6, withCodeLines));
+
+            void BookmarksCode(IEnumerable<IEnumerable<CodeBookmark>> bookmarks, int offset)
+            {
+                if (!withCodeLines) return;
+                foreach (CodeBookmark bookmark in bookmarks.SelectMany(_ => _))
+                {
+                    CodeFragment fragment = bookmark.CodeFragment;
+                    codeRequests.TryAdd(CacheKey(fragment.CodeFile.Href, fragment.StartLine.ToString(), fragment.EndLine.ToString(), offset.ToString()),
+                        () => GetSourceCodeBookmark(domainId, bookmark, offset));
+                }
+            }
+
+            switch (value.Type)
+            {
+                case null:
+                case "integer":
+                    if (value.Bookmarks == null || !value.Bookmarks.Any()) ComponentCode();
+                    else BookmarksCode(value.Bookmarks, 3);
+                    break;
+                case "path":
+                    var paths = GetAssociatedValuePath(domainId, componentId, snapshotId, metricId)?.Values;
+                    if (paths == null || !paths.Any()) ComponentCode();
+                    else BookmarksCode(paths, 0);
+                    break;
+                case "group":
+                    var groups = GetAssociatedValueGroup(domainId, componentId, snapshotId, metricId)?.Values;
+                    if (groups == null || !groups.Any()) ComponentCode();
+                    break;
+                case "object":
+                    var objects = GetAssociatedValueObject(domainId, componentId, snapshotId, metricId)?.Values;
+                    if (objects == null || objects.Length == 0) ComponentCode();
+                    break;
+                case "text":
+                case "percentage":
+                    ComponentCode();
+                    break;
+            }
+        }
+
+        private List<string> GetFileContentLines(string domainId, string siteId, string fileId, int startLine, int endLine)
+        {
+            string key = CacheKey(domainId, siteId, fileId, startLine.ToString(), endLine.ToString());
+            if (_fileContents.TryGetValue(key, out List<string> lines)) return lines;
+            lines = GetRepository().GetFileContent(domainId, siteId, fileId, startLine, endLine);
+            // an empty answer may come from a failed request: don't keep it
+            if (lines != null && lines.Count > 0) _fileContents.TryAdd(key, lines);
+            return lines;
+        }
+
         public TypedComponent GetTypedComponent(string domainId, string componentId, string snapshotId)
         {
 
             try
             {
-                return GetRepository().GetTypedComponent(domainId, componentId, snapshotId);
+                return GetCached(_typedComponents, CacheKey(domainId, snapshotId, componentId),
+                    () => GetRepository().GetTypedComponent(domainId, componentId, snapshotId));
             }
             catch (Exception ex) when (ex is FormatException || ex is ArgumentNullException || ex is ArgumentOutOfRangeException)
             {
@@ -574,12 +760,13 @@ namespace CastReporting.BLL
         /// </summary>
         private void SetBusinessCriteriaCCRulesViolations()
         {
-            foreach (var businessCriteria in _Snapshot.BusinessCriteriaResults)
+            var repository = GetRepository();
+            RunInParallel(_Snapshot.BusinessCriteriaResults, businessCriteria =>
             {
-                var results = GetRepository().GetRulesViolations(_Snapshot.Href, "cc", businessCriteria.Reference.Key.ToString());
+                var results = repository.GetRulesViolations(_Snapshot.Href, "cc", businessCriteria.Reference.Key.ToString());
 
                 businessCriteria.CriticalRulesViolation = results?.SelectMany(x => x.ApplicationResults).ToList();
-            }
+            });
         }
 
         /// <summary>
@@ -587,12 +774,13 @@ namespace CastReporting.BLL
         /// </summary>
         private void SetBusinessCriteriaNCRulesViolations()
         {
-            foreach (var businessCriteria in _Snapshot.BusinessCriteriaResults)
+            var repository = GetRepository();
+            RunInParallel(_Snapshot.BusinessCriteriaResults, businessCriteria =>
             {
-                var results = GetRepository().GetRulesViolations(_Snapshot.Href, "nc", businessCriteria.Reference.Key.ToString());
+                var results = repository.GetRulesViolations(_Snapshot.Href, "nc", businessCriteria.Reference.Key.ToString());
 
                 businessCriteria.NonCriticalRulesViolation = results?.SelectMany(x => x.ApplicationResults).ToList();
-            }
+            });
         }
 
 
@@ -601,11 +789,12 @@ namespace CastReporting.BLL
         /// </summary>
         private void SetTechnicalCriteriaRulesViolations()
         {
-            foreach (var technicalCriteria in _Snapshot.TechnicalCriteriaResults)
+            var repository = GetRepository();
+            RunInParallel(_Snapshot.TechnicalCriteriaResults, technicalCriteria =>
             {
-                var results = GetRepository().GetRulesViolations(_Snapshot.Href, "c", technicalCriteria.Reference.Key.ToString());
+                var results = repository.GetRulesViolations(_Snapshot.Href, "c", technicalCriteria.Reference.Key.ToString());
                 technicalCriteria.RulesViolation = results?.SelectMany(x => x.ApplicationResults).ToList();
-            }
+            });
         }
 
         /// <summary>
@@ -663,7 +852,8 @@ namespace CastReporting.BLL
         {
             try
             {
-                return GetRepository().GetAssociatedValue(domainId, snapshotId, componentId, metricId);
+                return GetCached(_associatedValues, CacheKey(domainId, snapshotId, componentId, metricId),
+                    () => GetRepository().GetAssociatedValue(domainId, snapshotId, componentId, metricId));
             }
             catch (Exception ex) when (ex is FormatException || ex is ArgumentNullException || ex is ArgumentOutOfRangeException)
             {
@@ -676,7 +866,8 @@ namespace CastReporting.BLL
         {
             try
             {
-                return GetRepository().GetAssociatedValuePath(domainId, snapshotId, componentId, metricId);
+                return GetCached(_associatedValuePaths, CacheKey(domainId, snapshotId, componentId, metricId),
+                    () => GetRepository().GetAssociatedValuePath(domainId, snapshotId, componentId, metricId));
             }
             catch (Exception ex) when (ex is FormatException || ex is ArgumentNullException || ex is ArgumentOutOfRangeException)
             {
@@ -689,7 +880,8 @@ namespace CastReporting.BLL
         {
             try
             {
-                return GetRepository().GetAssociatedValueGroup(domainId, snapshotId, componentId, metricId);
+                return GetCached(_associatedValueGroups, CacheKey(domainId, snapshotId, componentId, metricId),
+                    () => GetRepository().GetAssociatedValueGroup(domainId, snapshotId, componentId, metricId));
             }
             catch (Exception ex) when (ex is FormatException || ex is ArgumentNullException || ex is ArgumentOutOfRangeException)
             {
@@ -702,7 +894,8 @@ namespace CastReporting.BLL
         {
             try
             {
-                return GetRepository().GetAssociatedValueObject(domainId, snapshotId, componentId, metricId);
+                return GetCached(_associatedValueObjects, CacheKey(domainId, snapshotId, componentId, metricId),
+                    () => GetRepository().GetAssociatedValueObject(domainId, snapshotId, componentId, metricId));
             }
             catch (Exception ex) when (ex is FormatException || ex is ArgumentNullException || ex is ArgumentOutOfRangeException)
             {
@@ -726,7 +919,7 @@ namespace CastReporting.BLL
                     idx = startLine;
                 }
 
-                List<string> lines = GetRepository().GetFileContent(domainId, siteId, fileId, idx, endLine + offset);
+                List<string> lines = GetFileContentLines(domainId, siteId, fileId, idx, endLine + offset);
                 for (int i = 0; i <= 2 * offset; i++)
                 {
                     string line = lines[i].Replace("\u001a", "");
@@ -748,8 +941,7 @@ namespace CastReporting.BLL
             List<Tuple<string, Dictionary<int, string>>> codesAndPath = new List<Tuple<string, Dictionary<int, string>>>();
             try
             {
-                var castRepository = GetRepository();
-                List<CodeFragment> fragments = castRepository.GetSourceCode(domainId, snapshotId, componentId).ToList();
+                List<CodeFragment> fragments = GetCodeFragments(domainId, snapshotId, componentId);
 
                 if (!fragments.Any()) return null;
 
@@ -767,7 +959,7 @@ namespace CastReporting.BLL
 
                         Dictionary<int, string> codeLines = new Dictionary<int, string>();
 
-                        List<string> lines = castRepository.GetFileContent(domainId, siteId, fileId, idx, endIdx);
+                        List<string> lines = GetFileContentLines(domainId, siteId, fileId, idx, endIdx);
                         foreach (string _line in lines)
                         {
                             string line = _line.Replace("\u001a", "");
@@ -796,7 +988,7 @@ namespace CastReporting.BLL
             List<Tuple<string, int, int>> codesAndLineProps = new List<Tuple<string, int, int>>();
             try
             {
-                List<CodeFragment> fragments = GetRepository().GetSourceCode(domainId, snapshotId, componentId).ToList();
+                List<CodeFragment> fragments = GetCodeFragments(domainId, snapshotId, componentId);
                 if (!fragments.Any()) return codesAndLineProps;
 
                 foreach (CodeFragment _fragment in fragments)
