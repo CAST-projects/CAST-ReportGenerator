@@ -14,6 +14,8 @@ namespace CastReporting.BLL.Computing
 
         public double? Grade { get; set; }
 
+        public double? Compliance { get; set; }
+
         public class Comparer : IEqualityComparer<RuleViolationResultDTO>
         {
             #region IEqualityComparer implementation
@@ -48,6 +50,8 @@ namespace CastReporting.BLL.Computing
         public double? Grade { get; set; }
 
         public double? GradeEvolution { get; set; }
+
+        public double? Compliance { get; set; }
 
     }
 
@@ -90,6 +94,8 @@ namespace CastReporting.BLL.Computing
         public int? TotalChecks { get; set; }
 
         public int? TotalFailed { get; set; }
+
+        public double? Compliance { get; set; }
 
     }
 }

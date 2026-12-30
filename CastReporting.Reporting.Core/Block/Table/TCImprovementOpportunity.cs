@@ -18,6 +18,7 @@ using CastReporting.Domain;
 using CastReporting.Reporting.Atrributes;
 using CastReporting.Reporting.Builder.BlockProcessing;
 using CastReporting.Reporting.Core.Languages;
+using CastReporting.Reporting.Helper;
 using CastReporting.Reporting.ReportingModel;
 using System;
 using System.Collections.Generic;
@@ -32,6 +33,8 @@ namespace CastReporting.Reporting.Block.Table
             int rowCount = 0;
             List<string> rowData = new List<string>();
             rowData.AddRange(new[] { Labels.TechnicalCriterionName, Labels.ViolationsCount, Labels.TotalChecks, Labels.Grade });
+            bool displayCompliance = options.GetBoolOption("COMPLIANCE");
+            if (displayCompliance) rowData.Add(Labels.ComplianceScorePercent);
 
             #region Options
 
@@ -64,6 +67,10 @@ namespace CastReporting.Reporting.Block.Table
                                         , item.Grade?.ToString("N2") ?? Constants.No_Value
                                    }
                                    );
+                    if (displayCompliance)
+                    {
+                        rowData.Add(item.Compliance.HasValue ? FormatPercent(item.Compliance.Value, false) : Constants.No_Value);
+                    }
                 }
 
                 rowCount = technicalCriticalViolation.Count;
@@ -74,7 +81,7 @@ namespace CastReporting.Reporting.Block.Table
                 HasRowHeaders = false,
                 HasColumnHeaders = true,
                 NbRows = rowCount + 1,
-                NbColumns = 4,
+                NbColumns = displayCompliance ? 5 : 4,
                 Data = rowData
             };
             return resultTable;

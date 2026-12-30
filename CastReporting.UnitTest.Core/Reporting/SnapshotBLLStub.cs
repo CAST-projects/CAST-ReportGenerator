@@ -136,6 +136,15 @@ namespace CastReporting.UnitTest.Reporting
         [DeploymentItem(@"Data/findings_path.json", "Data")]
         [DeploymentItem(@"Data/findings_text.json", "Data")]
         [DeploymentItem(@"Data/findings_percentage.json", "Data")]
+        public List<List<Violation>> GetViolationsListsIDbyBC(string snapshotHref, IList<string> ruleIds, string bcId, int count, string technos)
+        {
+            return ruleIds.Select(ruleId => GetViolationsListIDbyBC(snapshotHref, ruleId, bcId, count, technos)?.ToList()).ToList();
+        }
+
+        public void PrefetchViolationsBookmarks(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics, bool withCodeLines) { }
+
+        public void PrefetchViolationsData(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics) { }
+
         public AssociatedValue GetAssociatedValue(string domainId, string componentId, string snapshotId, string metricId)
         {
             switch (metricId)

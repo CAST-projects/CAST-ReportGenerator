@@ -62,11 +62,11 @@ namespace CastReporting.Reporting.Builder.BlockProcessing
         /// <param name="options"></param>
         public static void BuildContent(ReportData client, OpenXmlPackage pPackage, BlockItem block, string blockName, Dictionary<string, string> options)
         {
-            var previousCulture = Thread.CurrentThread.CurrentCulture;
-            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-
             GraphBlock instance = BlockHelper.GetAssociatedBlockInstance<GraphBlock>(blockName);
             if (null == instance) return;
+
+            var previousCulture = Thread.CurrentThread.CurrentCulture;
+            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
             LogHelper.LogDebugFormat("Start GraphBlock generation : Type {0}", blockName);
             Stopwatch treatmentWatch = Stopwatch.StartNew();
             TableDefinition content = instance.Content(client, options);
@@ -405,11 +405,31 @@ namespace CastReporting.Reporting.Builder.BlockProcessing
                     var primaryVerticalAxis = p_c?.Descendants<ValueAxis>().FirstOrDefault(_ => "valAx".Equals(_.LocalName));
                     if (pContent.GraphOptions.AxisConfiguration.VerticalAxisMinimal.HasValue)
                     {
-                        if (primaryVerticalAxis != null) primaryVerticalAxis.Scaling.MinAxisValue.Val = DoubleValue.FromDouble(pContent.GraphOptions.AxisConfiguration.VerticalAxisMinimal.Value);
+                        // the element can be absent when the template chart has an automatic scale
+                        if (primaryVerticalAxis != null)
+                        {
+                            if (primaryVerticalAxis.Scaling.MinAxisValue == null) primaryVerticalAxis.Scaling.MinAxisValue = new MinAxisValue();
+                            primaryVerticalAxis.Scaling.MinAxisValue.Val = DoubleValue.FromDouble(pContent.GraphOptions.AxisConfiguration.VerticalAxisMinimal.Value);
+                        }
                     }
                     if (!pContent.GraphOptions.AxisConfiguration.VerticalAxisMaximal.HasValue) return;
                     // ReSharper disable once PossibleInvalidOperationException
-                    if (primaryVerticalAxis != null) primaryVerticalAxis.Scaling.MaxAxisValue.Val = DoubleValue.FromDouble(pContent.GraphOptions.AxisConfiguration.VerticalAxisMaximal.Value);
+                    if (primaryVerticalAxis != null)
+                    {
+                        if (primaryVerticalAxis.Scaling.MaxAxisValue == null) primaryVerticalAxis.Scaling.MaxAxisValue = new MaxAxisValue();
+                        primaryVerticalAxis.Scaling.MaxAxisValue.Val = DoubleValue.FromDouble(pContent.GraphOptions.AxisConfiguration.VerticalAxisMaximal.Value);
+
+                        // A major unit fixed in the template for another scale (e.g. 0.5 for a 0.5-4.5 axis)
+                        // would draw hundreds of labels on the new scale: let the application choose the step.
+                        var majorUnit = primaryVerticalAxis.GetFirstChild<MajorUnit>();
+                        double? axisMin = primaryVerticalAxis.Scaling.MinAxisValue?.Val?.Value;
+                        double? axisMax = primaryVerticalAxis.Scaling.MaxAxisValue.Val?.Value;
+                        if (majorUnit?.Val != null && axisMin.HasValue && axisMax.HasValue && majorUnit.Val.Value > 0
+                            && (axisMax.Value - axisMin.Value) / majorUnit.Val.Value > 20)
+                        {
+                            majorUnit.Remove();
+                        }
+                    }
 
                     #endregion Additionnal parameters
                 }

@@ -1020,5 +1020,136 @@ namespace CastReporting.UnitTest.Reporting.Graph
             TestUtility.AssertTableContent(table, expectedData, 3, 4);
         }
 
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        [DeploymentItem(@"Data/Sample1Previous.json", "Data")]
+        public void TestComplianceMetrics()
+        {
+            /*
+             * Configuration : GRAPH;GENERIC_GRAPH;COL1=METRICS,ROW1=SNAPSHOTS,METRICS=60013|60014,SNAPSHOTS=CURRENT|PREVIOUS,COMPLIANCE=true
+             * values of a graph are plain numbers: compliance in percentage (0 to 100), axis forced to 0 - 100
+             */
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, @"Data/Sample1Previous.json", "AED/applications/3/snapshots/3", "PreVersion 1.4.1 before release", "V-1.4.1");
+            var component = new GenericGraph();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "METRICS"},
+                {"ROW1", "SNAPSHOTS"},
+                {"METRICS", "60013|60014"},
+                {"SNAPSHOTS", "CURRENT|PREVIOUS"},
+                {"COMPLIANCE", "true"}
+            };
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Snapshots", "Robustness", "Efficiency" });
+            expectedData.AddRange(new List<string> { "PreVersion 1.5.0 sprint 2 shot 2 - V-1.5.0_Sprint 2_2", "84.5", "26.0" });
+            expectedData.AddRange(new List<string> { "PreVersion 1.4.1 before release - V-1.4.1", "63.3", "26.1" });
+            TestUtility.AssertTableContent(table, expectedData, 3, 3);
+            Assert.IsNotNull(table.GraphOptions);
+            Assert.AreEqual(0, table.GraphOptions.AxisConfiguration.VerticalAxisMinimal);
+            Assert.AreEqual(100, table.GraphOptions.AxisConfiguration.VerticalAxisMaximal);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        [DeploymentItem(@"Data/Sample1Previous.json", "Data")]
+        public void TestComplianceMetricsWithEvolution()
+        {
+            /*
+             * Configuration : GRAPH;GENERIC_GRAPH;COL1=SNAPSHOTS,ROW1=METRICS,METRICS=60013|60014,SNAPSHOTS=ALL,COMPLIANCE=true
+             * evolution is a difference in percentage points: no forced axis
+             */
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, @"Data/Sample1Previous.json", "AED/applications/3/snapshots/3", "PreVersion 1.4.1 before release", "V-1.4.1");
+            var component = new GenericGraph();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "SNAPSHOTS"},
+                {"ROW1", "METRICS"},
+                {"METRICS", "60013|60014"},
+                {"SNAPSHOTS", "ALL"},
+                {"COMPLIANCE", "true"}
+            };
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Metrics", "PreVersion 1.5.0 sprint 2 shot 2 - V-1.5.0_Sprint 2_2", "PreVersion 1.4.1 before release - V-1.4.1", "Evolution", "% Evolution" });
+            expectedData.AddRange(new List<string> { "Robustness", "84.5", "63.3", "21.3", "+33.6 %" });
+            expectedData.AddRange(new List<string> { "Efficiency", "26.0", "26.1", "-0.1", "-0.42 %" });
+            TestUtility.AssertTableContent(table, expectedData, 5, 3);
+            Assert.IsNull(table.GraphOptions);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        [DeploymentItem(@"Data/Sample1Previous.json", "Data")]
+        public void TestComplianceFalseKeepsGradesAndAxis()
+        {
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, @"Data/Sample1Previous.json", "AED/applications/3/snapshots/3", "PreVersion 1.4.1 before release", "V-1.4.1");
+            var component = new GenericGraph();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "METRICS"},
+                {"ROW1", "SNAPSHOTS"},
+                {"METRICS", "60013|60014"},
+                {"SNAPSHOTS", "CURRENT|PREVIOUS"}
+            };
+            var table = component.Content(reportData, config);
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Snapshots", "Robustness", "Efficiency" });
+            expectedData.AddRange(new List<string> { "PreVersion 1.5.0 sprint 2 shot 2 - V-1.5.0_Sprint 2_2", "3.19", "2.59" });
+            expectedData.AddRange(new List<string> { "PreVersion 1.4.1 before release - V-1.4.1", "2.88", "2.61" });
+            TestUtility.AssertTableContent(table, expectedData, 3, 3);
+            Assert.IsNull(table.GraphOptions);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        [DeploymentItem(@"Data/Sample1Previous.json", "Data")]
+        public void TestComplianceCustomExpressionsHasNoForcedAxis()
+        {
+            /*
+             * Configuration : GRAPH;GENERIC_GRAPH;COL1=CUSTOM_EXPRESSIONS,ROW1=SNAPSHOTS,CUSTOM_EXPRESSIONS=a+b,PARAMS=QR a QR b,a=60013,b=60014,SNAPSHOTS=CURRENT|PREVIOUS,COMPLIANCE=true
+             */
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, @"Data/Sample1Previous.json", "AED/applications/3/snapshots/3", "PreVersion 1.4.1 before release", "V-1.4.1");
+            var component = new GenericGraph();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"COL1", "CUSTOM_EXPRESSIONS"},
+                {"ROW1", "SNAPSHOTS"},
+                {"CUSTOM_EXPRESSIONS", "a+b"},
+                {"PARAMS", "QR a QR b"},
+                {"a", "60013"},
+                {"b", "60014"},
+                {"SNAPSHOTS", "CURRENT|PREVIOUS"},
+                {"COMPLIANCE", "true"}
+            };
+            WSConnection connection = new WSConnection
+            {
+                Url = "http://tests/CAST-RESTAPI/rest/",
+                Login = "admin",
+                Password = "cast",
+                IsActive = true,
+                Name = "Default"
+            };
+            reportData.SnapshotExplorer = new SnapshotBLLStub(connection, reportData.CurrentSnapshot);
+            reportData.RuleExplorer = new RuleBLLStub();
+            var table = component.Content(reportData, config);
+            var data = table.Data.ToList();
+            Assert.AreEqual(2, table.NbColumns);
+            Assert.AreEqual(3, table.NbRows);
+            Assert.AreEqual("a+b", data[1]);
+            // the scores enter the expression as fractions: 0.8454 + 0.2596 and 0.6327 + 0.2607
+            Assert.AreEqual(1.105, double.Parse(data[3], System.Globalization.CultureInfo.InvariantCulture), 0.001);
+            Assert.AreEqual(0.893, double.Parse(data[5], System.Globalization.CultureInfo.InvariantCulture), 0.001);
+            Assert.IsNull(table.GraphOptions);
+        }
     }
 }

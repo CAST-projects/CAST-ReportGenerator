@@ -51,6 +51,7 @@
         },
         "result": {
           "grade": 3.5635420408081337,
+          "score": 0.912,
           "evolutionSummary": {
             "totalCriticalViolations": 0,
             "addedCriticalViolations": 0,

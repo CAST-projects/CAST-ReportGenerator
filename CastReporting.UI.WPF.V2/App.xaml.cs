@@ -44,6 +44,8 @@ namespace CastReporting.UI.WPF.Core
 #endif            
             LogHelper.SetPathLog(Path.Combine(SettingsBLL.GetApplicationPath(), "Logs"));
 
+            BaseBLL.ParallelRequests = ViewModelBase.Setting.ReportingParameter.NbParallelRequests;
+
             if (string.IsNullOrEmpty(ViewModelBase.Setting.ReportingParameter.CultureName)) return;
             CultureInfo cultureInfo = CultureInfo.GetCultureInfo(ViewModelBase.Setting.ReportingParameter.CultureName);
 

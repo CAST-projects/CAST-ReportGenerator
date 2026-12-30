@@ -71,6 +71,9 @@ namespace CastReporting.Domain.Interfaces
 
         IEnumerable<ComponentWithProperties> GetComponentsByProperties(string snapshotHref, int businessCriteria, string prop1, string prop2, string order1, string order2, int count);
 
+        List<List<Violation>> GetViolationsListsIDbyBC(string snapshotHref, IList<string> ruleIds, string bcId, int count, string technos);
+        void PrefetchViolationsBookmarks(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics, bool withCodeLines);
+        void PrefetchViolationsData(string domainId, string typedSnapshotId, string snapshotId, IEnumerable<Tuple<string, string>> componentsAndMetrics);
         AssociatedValue GetAssociatedValue(string domainId, string componentId, string snapshotId, string metricId);
         AssociatedValuePath GetAssociatedValuePath(string domainId, string componentId, string snapshotId, string metricId);
         AssociatedValueGroup GetAssociatedValueGroup(string domainId, string componentId, string snapshotId, string metricId);

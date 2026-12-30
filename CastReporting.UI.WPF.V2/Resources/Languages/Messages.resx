@@ -285,6 +285,9 @@
   <data name="toolTipTemplateLb" xml:space="preserve">
     <value>You can double click on any template to open the related file. Therefore, you will be able to edit the template.</value>
   </data>
+  <data name="lblParallelRequests" xml:space="preserve">
+    <value>Parallel requests</value>
+  </data>
   <data name="lblLanguage" xml:space="preserve">
     <value>Language</value>
   </data>
@@ -365,5 +368,14 @@
   </data>
   <data name="lblReleaseNotes" xml:space="preserve">
     <value>Release Notes</value>
+  </data>
+  <data name="msgServiceApiKeyRequiresUser" xml:space="preserve">
+    <value>User is required when an API key is used. Please enter a user name.</value>
+  </data>
+  <data name="msgNoApplicationFound" xml:space="preserve">
+    <value>Connected, but no application is visible for this user. Please check the user name and the API key rights.</value>
+  </data>
+  <data name="toolTipLogin" xml:space="preserve">
+    <value>Required, also when an API key is used</value>
   </data>
 </root>

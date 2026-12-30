@@ -285,6 +285,9 @@
   <data name="toolTipTemplateLb" xml:space="preserve">
     <value>Fai doppio click su un qualsiasi template per aprirne il file relativo. Dopodichè sarai in grado di modificarlo.</value>
   </data>
+  <data name="lblParallelRequests" xml:space="preserve">
+    <value>Richieste parallele</value>
+  </data>
   <data name="lblLanguage" xml:space="preserve">
     <value>Lingua</value>
   </data>
@@ -365,5 +368,14 @@
   </data>
   <data name="lblReleaseNotes" xml:space="preserve">
     <value>Note di rilascio</value>
+  </data>
+  <data name="msgServiceApiKeyRequiresUser" xml:space="preserve">
+    <value>Un utente è obbligatorio quando si usa una chiave API. Inserisci un nome utente.</value>
+  </data>
+  <data name="msgNoApplicationFound" xml:space="preserve">
+    <value>Connesso, ma nessuna applicazione è visibile per questo utente. Verifica il nome utente e i diritti della chiave API.</value>
+  </data>
+  <data name="toolTipLogin" xml:space="preserve">
+    <value>Obbligatorio, anche quando si usa una chiave API</value>
   </data>
 </root>

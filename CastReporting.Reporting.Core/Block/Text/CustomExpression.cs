@@ -18,15 +18,16 @@ namespace CastReporting.Reporting.Block.Text
             string[] lstParams = options.GetOption("PARAMS", string.Empty).Split(' ');
             string _expr = options.GetOption("EXPR", string.Empty);
             string _snapshot = options.GetOption("SNAPSHOT", "CURRENT");
+            bool compliance = options.GetBoolOption("COMPLIANCE", false);
 
             if (reportData?.CurrentSnapshot == null) return Labels.NoData;
             if (lstParams.Length == 0) return Labels.NoData;
 
             if (_snapshot.Equals("PREVIOUS") && null != reportData.PreviousSnapshot)
             {
-                return MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, _expr, _metricFormat, null, string.Empty);
+                return MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.PreviousSnapshot, _expr, _metricFormat, null, string.Empty, false, compliance);
             }
-            return MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, _expr, _metricFormat, null, string.Empty);
+            return MetricsUtility.CustomExpressionEvaluation(reportData, options, lstParams, reportData.CurrentSnapshot, _expr, _metricFormat, null, string.Empty, false, compliance);
 
         }
 

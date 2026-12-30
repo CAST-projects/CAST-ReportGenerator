@@ -49,34 +49,32 @@ namespace CastReporting.BLL
         /// </summary>
         public List<string> SetQualityIndicators()
         {
-            List<string> _ignore_snaps = new List<string>();
             const string qualityIndicators = "business-criteria,technical-criteria,quality-rules,quality-distributions,quality-measures";
 
-            if (Snapshots.Length > 0)
+            var castRepsitory = GetRepository(); // create the repository before going parallel
+            List<string> _ignore_snaps = RunForEach(Snapshots, _ => _.Href, snap =>
             {
-                foreach (Snapshot snap in Snapshots)
+                try
                 {
-                    try
-                    {
-                        var qualityIndicatorsResults = GetRepository().GetResultsQualityIndicators(snap.Href, qualityIndicators, string.Empty, "$all", "$all")
-                            .Where(_ => _.ApplicationResults != null)
-                            .SelectMany(_ => _.ApplicationResults)
-                            .ToList();
+                    var qualityIndicatorsResults = castRepsitory.GetResultsQualityIndicators(snap.Href, qualityIndicators, string.Empty, "$all", "$all")
+                        .Where(_ => _.ApplicationResults != null)
+                        .SelectMany(_ => _.ApplicationResults)
+                        .ToList();
 
-
-                        snap.BusinessCriteriaResults = qualityIndicatorsResults.Where(_ => _.Type == "business-criteria").ToList();
-                        snap.QualityDistributionsResults = qualityIndicatorsResults.Where(_ => _.Type == "quality-distributions").ToList();
-                        snap.QualityMeasuresResults = qualityIndicatorsResults.Where(_ => _.Type == "quality-measures").ToList();
-                        snap.QualityRulesResults = qualityIndicatorsResults.Where(_ => _.Type == "quality-rules").ToList();
-                        snap.TechnicalCriteriaResults = qualityIndicatorsResults.Where(_ => _.Type == "technical-criteria").ToList();
-                    }
-                    catch (WebException ex)
-                    {
-                        LogHelper.LogInfo(ex.Message);
-                        _ignore_snaps.Add(snap.Href);
-                    }
+                    snap.BusinessCriteriaResults = qualityIndicatorsResults.Where(_ => _.Type == "business-criteria").ToList();
+                    snap.QualityDistributionsResults = qualityIndicatorsResults.Where(_ => _.Type == "quality-distributions").ToList();
+                    snap.QualityMeasuresResults = qualityIndicatorsResults.Where(_ => _.Type == "quality-measures").ToList();
+                    snap.QualityRulesResults = qualityIndicatorsResults.Where(_ => _.Type == "quality-rules").ToList();
+                    snap.TechnicalCriteriaResults = qualityIndicatorsResults.Where(_ => _.Type == "technical-criteria").ToList();
                 }
-            }
+                catch (WebException)
+                {
+                    // the following steps iterate over these results: keep them empty instead of null
+                    snap.BusinessCriteriaResults = snap.BusinessCriteriaResults ?? new List<ApplicationResult>();
+                    snap.TechnicalCriteriaResults = snap.TechnicalCriteriaResults ?? new List<ApplicationResult>();
+                    throw;
+                }
+            });
 
             IEnumerable<string> _ignore_setBusinessCriteriaCCRulesViolations = SetBusinessCriteriaCCRulesViolations();
             IEnumerable<string> _ignore_setBusinessCriteriaNCRulesViolations = SetBusinessCriteriaNCRulesViolations();
@@ -93,21 +91,8 @@ namespace CastReporting.BLL
         /// </summary>
         public List<string> SetModules()
         {
-            List<string> _ignoreSnaps = new List<string>();
-            if (Snapshots.Length <= 0) return _ignoreSnaps;
-            foreach (Snapshot snap in Snapshots)
-            {
-                try
-                {
-                    snap.Modules = GetRepository().GetModules(snap.Href);
-                }
-                catch (WebException ex)
-                {
-                    LogHelper.LogInfo(ex.Message);
-                    _ignoreSnaps.Add(snap.Href);
-                }
-            }
-            return _ignoreSnaps;
+            var castRepsitory = GetRepository();
+            return RunForEach(Snapshots, _ => _.Href, snap => snap.Modules = castRepsitory.GetModules(snap.Href));
         }
 
         /// <summary>
@@ -115,32 +100,20 @@ namespace CastReporting.BLL
         /// </summary>
         public List<string> SetSizingMeasure()
         {
-            List<string> _ignoreApps = new List<string>();
             var castRepsitory = GetRepository();
-            if (Snapshots.Length <= 0) return _ignoreApps;
-            foreach (Snapshot snap in Snapshots)
+            return RunForEach(Snapshots, _ => _.Href, snap =>
             {
-                try
+                if (VersionUtil.IsAdgVersion82Compliant(snap.AdgVersion))
                 {
-                    if (VersionUtil.IsAdgVersion82Compliant(snap.AdgVersion))
-                    {
-                        const string strSizingMeasures = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics,violation-statistics";
-                        snap.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(snap.Href, strSizingMeasures, string.Empty, "$all", "$all").SelectMany(_ => _.ApplicationResults);
-                    }
-                    else
-                    {
-                        const string strSizingMeasureOld = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics";
-                        snap.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(snap.Href, strSizingMeasureOld, string.Empty, "$all", "$all").SelectMany(_ => _.ApplicationResults);
-                    }
-
+                    const string strSizingMeasures = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics,violation-statistics";
+                    snap.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(snap.Href, strSizingMeasures, string.Empty, "$all", "$all").SelectMany(_ => _.ApplicationResults);
                 }
-                catch (WebException ex)
+                else
                 {
-                    LogHelper.LogInfo(ex.Message);
-                    _ignoreApps.Add(snap.Href);
+                    const string strSizingMeasureOld = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics";
+                    snap.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(snap.Href, strSizingMeasureOld, string.Empty, "$all", "$all").SelectMany(_ => _.ApplicationResults);
                 }
-            }
-            return _ignoreApps;
+            });
         }
 
 
@@ -150,26 +123,27 @@ namespace CastReporting.BLL
         /// <remarks>A verifier s'il faut utiliser la conf</remarks>
         public List<string> SetConfigurationBusinessCriterias()
         {
-            List<string> _ignoreSnaps = new List<string>();
-            if (Snapshots.Length <= 0) return _ignoreSnaps;
             var castRepsitory = GetRepository();
-            foreach (Snapshot snap in Snapshots)
+            List<string> _ignoreSnaps = RunForEach(Snapshots, _ => _.Href,
+                snap => snap.QIBusinessCriterias = castRepsitory.GetConfBusinessCriteriaBySnapshot(snap.DomainId, snap.Id));
+
+            // then the detail of all the business criteria of all the snapshots at once
+            var criterias = Snapshots
+                .Where(snap => !_ignoreSnaps.Contains(snap.Href))
+                .SelectMany(snap => snap.QIBusinessCriterias.Select((criteria, position) => new { snap, criteria.HRef, position }))
+                .ToList();
+            var details = new QIBusinessCriteria[criterias.Count];
+            List<string> _ignoreDetails = RunForEach(Enumerable.Range(0, criterias.Count).ToList(), i => criterias[i].snap.Href,
+                i => details[i] = castRepsitory.GetConfBusinessCriteria(criterias[i].HRef));
+
+            foreach (var group in criterias.Select((criteria, i) => new { criteria.snap, detail = details[i] }).GroupBy(_ => _.snap))
             {
-                try
-                {
-                    snap.QIBusinessCriterias = castRepsitory.GetConfBusinessCriteriaBySnapshot(snap.DomainId, snap.Id);
-                    List<QIBusinessCriteria> fullQibusinesCriterias = snap.QIBusinessCriterias
-                        .Select(qiBusinessCriteria => castRepsitory.GetConfBusinessCriteria(qiBusinessCriteria.HRef))
-                        .ToList();
-                    snap.QIBusinessCriterias = fullQibusinesCriterias;
-                }
-                catch (WebException ex)
-                {
-                    LogHelper.LogInfo(ex.Message);
-                    _ignoreSnaps.Add(snap.Href);
-                }
+                // a snapshot with a missing detail keeps its list of business criteria
+                if (_ignoreDetails.Contains(group.Key.Href)) continue;
+                group.Key.QIBusinessCriterias = group.Select(_ => _.detail).ToList();
             }
-            return _ignoreSnaps;
+
+            return _ignoreSnaps.Concat(_ignoreDetails).Distinct().ToList();
         }
 
 
@@ -179,34 +153,25 @@ namespace CastReporting.BLL
         /// </summary>
         public List<string> SetComplexity()
         {
-            List<string> _ignoreSnaps = new List<string>();
             var values = (int[])Enum.GetValues(typeof(Constants.QualityDistribution));
+            if (Snapshots.Length <= 0) return new List<string>();
 
+            var castRepsitory = GetRepository();
+            var requests = Snapshots.SelectMany(snap => values.Select(val => new { snap, val })).ToList();
+            var answers = new List<Result>[requests.Count];
+            List<string> _ignoreSnaps = RunForEach(Enumerable.Range(0, requests.Count).ToList(), i => requests[i].snap.Href,
+                i => answers[i] = castRepsitory.GetComplexityIndicators(requests[i].snap.Href, requests[i].val.ToString())?.ToList());
+
+            // the list is shared by the snapshots: it is filled in their order
             List<ApplicationResult> results = new List<ApplicationResult>();
-            if (Snapshots.Length <= 0) return _ignoreSnaps;
-            foreach (Snapshot snap in Snapshots)
+            for (int i = 0; i < requests.Count; i++)
             {
-                try
+                if (_ignoreSnaps.Contains(requests[i].snap.Href)) continue;
+                foreach (var result in answers[i] ?? new List<Result>())
                 {
-                    foreach (int val in values)
-                    {
-                        var appResults = GetRepository().GetComplexityIndicators(snap.Href, val.ToString());
-                        if (appResults == null)
-                        {
-                            continue;
-                        }
-                        foreach (var result in appResults)
-                        {
-                            results.AddRange(result?.ApplicationResults);
-                        }
-                    }
-                    snap.CostComplexityResults = results;
+                    results.AddRange(result?.ApplicationResults);
                 }
-                catch (WebException ex)
-                {
-                    LogHelper.LogInfo(ex.Message);
-                    _ignoreSnaps.Add(snap.Href);
-                }
+                requests[i].snap.CostComplexityResults = results;
             }
             return _ignoreSnaps;
         }
@@ -218,25 +183,8 @@ namespace CastReporting.BLL
         /// </summary>
         private IEnumerable<string> SetBusinessCriteriaCCRulesViolations()
         {
-            List<string> _ignoreSnaps = new List<string>();
-            if (Snapshots.Length <= 0) return _ignoreSnaps;
-            foreach (Snapshot snap in Snapshots)
-            {
-                try
-                {
-                    foreach (var businessCriteria in snap.BusinessCriteriaResults)
-                    {
-                        var results = GetRepository().GetRulesViolations(snap.Href, "cc", businessCriteria.Reference.Key.ToString());
-                        businessCriteria.CriticalRulesViolation = results?.SelectMany(x => x.ApplicationResults).ToList();
-                    }
-                }
-                catch (WebException ex)
-                {
-                    LogHelper.LogInfo(ex.Message);
-                    _ignoreSnaps.Add(snap.Href);
-                }
-            }
-            return _ignoreSnaps;
+            return SetRulesViolations(snap => snap.BusinessCriteriaResults, "cc",
+                (businessCriteria, violations) => businessCriteria.CriticalRulesViolation = violations);
         }
 
         /// <summary>
@@ -244,25 +192,8 @@ namespace CastReporting.BLL
         /// </summary>
         private IEnumerable<string> SetBusinessCriteriaNCRulesViolations()
         {
-            List<string> _ignore_snaps = new List<string>();
-            if (Snapshots.Length <= 0) return _ignore_snaps;
-            foreach (Snapshot snap in Snapshots)
-            {
-                try
-                {
-                    foreach (var businessCriteria in snap.BusinessCriteriaResults)
-                    {
-                        var results = GetRepository().GetRulesViolations(snap.Href, "nc", businessCriteria.Reference.Key.ToString());
-                        businessCriteria.NonCriticalRulesViolation = results?.SelectMany(x => x.ApplicationResults).ToList();
-                    }
-                }
-                catch (WebException ex)
-                {
-                    LogHelper.LogInfo(ex.Message);
-                    _ignore_snaps.Add(snap.Href);
-                }
-            }
-            return _ignore_snaps;
+            return SetRulesViolations(snap => snap.BusinessCriteriaResults, "nc",
+                (businessCriteria, violations) => businessCriteria.NonCriticalRulesViolation = violations);
         }
 
 
@@ -271,25 +202,20 @@ namespace CastReporting.BLL
         /// </summary>
         private IEnumerable<string> SetTechnicalCriteriaRulesViolations()
         {
-            List<string> _ignoreSnaps = new List<string>();
-            if (Snapshots.Length <= 0) return _ignoreSnaps;
-            foreach (Snapshot snap in Snapshots)
+            return SetRulesViolations(snap => snap.TechnicalCriteriaResults, "c",
+                (technicalCriteria, violations) => technicalCriteria.RulesViolation = violations);
+        }
+
+        private List<string> SetRulesViolations(Func<Snapshot, IEnumerable<ApplicationResult>> criteriaOf, string type,
+            Action<ApplicationResult, List<ApplicationResult>> assign)
+        {
+            var castRepsitory = GetRepository();
+            var requests = Snapshots.SelectMany(snap => criteriaOf(snap).Select(criteria => new { snap, criteria })).ToList();
+            return RunForEach(requests, _ => _.snap.Href, request =>
             {
-                try
-                {
-                    foreach (var technicalCriteria in snap.TechnicalCriteriaResults)
-                    {
-                        var results = GetRepository().GetRulesViolations(snap.Href, "c", technicalCriteria.Reference.Key.ToString());
-                        technicalCriteria.RulesViolation = results?.SelectMany(x => x.ApplicationResults).ToList();
-                    }
-                }
-                catch (WebException ex)
-                {
-                    LogHelper.LogInfo(ex.Message);
-                    _ignoreSnaps.Add(snap.Href);
-                }
-            }
-            return _ignoreSnaps;
+                var results = castRepsitory.GetRulesViolations(request.snap.Href, type, request.criteria.Reference.Key.ToString());
+                assign(request.criteria, results?.SelectMany(x => x.ApplicationResults).ToList());
+            });
         }
 
 

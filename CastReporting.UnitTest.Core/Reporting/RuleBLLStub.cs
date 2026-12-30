@@ -14,6 +14,9 @@ namespace CastReporting.UnitTest.Reporting
         [DeploymentItem(@"Data/RulePattern7846.json", "Data")]
         [DeploymentItem(@"Data/RulePattern7424.json", "Data")]
         [DeploymentItem(@"Data/RulePatterns.json", "Data")]
+        public void PrefetchRules(string domain, IEnumerable<string> ruleIds) { }
+        public void PrefetchCriteriaContributors(string domain, IEnumerable<string> criteriaIds, long snapshotId) { }
+
         public RuleDescription GetSpecificRule(string domain, string ruleId)
         {
             RuleDescription res;

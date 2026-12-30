@@ -47,6 +47,35 @@ namespace CastReporting.UnitTest.Reporting.Tables
         [DeploymentItem(@"Data/RuleListBCTC.json", "Data")]
         [DeploymentItem(@"Data/BaseQI60011.json", "Data")]
         [DeploymentItem(@"Data/TechCrit61009Violations.json", "Data")]
+        public void TestContentWithCompliance()
+        {
+            CastDate currentDate = new CastDate { Time = 1484953200000 };
+            ReportData reportData = TestUtility.PrepareApplicationReportData("ReportGenerator",
+               null, @"Data/RuleListBCTC.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2", currentDate,
+               null, null, null, null, null, null);
+            reportData.RuleExplorer = new RuleBLLStub();
+            reportData.CurrentSnapshot = TestUtility.AddSameTechCritRulesViolations(reportData.CurrentSnapshot, @"Data/TechCrit61009Violations.json");
+
+            var component = new RulesList();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"PAR","60011" },
+                {"COMPLIANCE","true" }
+            };
+            var table = component.Content(reportData, config);
+
+            var expectedData = new List<string>();
+            expectedData.AddRange(new List<string> { "Criticality", "Weight", "Grade", "Technical Criterion", "Rule Name", "# Viol.", "Total Checks", "Compliance Score (%)" });
+            expectedData.AddRange(new List<string> { "y", "9", "3.78", "Complexity - Algorithmic and Control Structure Complexity", "Action Mappings should have few forwards", "58", "3,117", "98.1%" });
+            expectedData.AddRange(new List<string> { "", "45", "3.15", "Complexity - Algorithmic and Control Structure Complexity", "Avoid accessing data by using the position and length", "123", "1,234", "56.5%" });
+            expectedData.AddRange(new List<string> { "", "72", "4.00", "Complexity - Algorithmic and Control Structure Complexity", "Avoid artifacts having recursive calls", "26", "4,767", "99.5%" });
+            TestUtility.AssertTableContent(table, expectedData, 8, 4);
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/RuleListBCTC.json", "Data")]
+        [DeploymentItem(@"Data/BaseQI60011.json", "Data")]
+        [DeploymentItem(@"Data/TechCrit61009Violations.json", "Data")]
         public void TestLimitCount()
         {
             CastDate currentDate = new CastDate { Time = 1484953200000 };

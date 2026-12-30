@@ -129,6 +129,82 @@ namespace CastReporting.UnitTest.Reporting.Text
         }
 
         [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        public void TestBCCompliance()
+        {
+            // Configuration : TEXT;CUSTOM_EXPRESSION;PARAMS=QR a QR b,EXPR=(a+b)/2,a=60013,b=60014,COMPLIANCE=true
+            ReportData reportData = TestUtility.PrepaReportData("ReportGenerator",
+                null, @"Data/Sample1Current.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2",
+                null, null, null, null, null);
+
+            var component = new CustomExpression();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"PARAMS", "QR a QR b"},
+                {"EXPR", "(a+b)/2"},
+                {"a","60013"},
+                {"b", "60014"},
+                {"COMPLIANCE", "true" }
+            };
+            // compliance scores are 0.8454 and 0.2596 (fraction between 0 and 1)
+            Assert.AreEqual("0.55", component.Content(reportData, config));
+
+            // without compliance the grades are used (3.19 and 2.59)
+            config.Remove("COMPLIANCE");
+            Assert.AreEqual("2.89", component.Content(reportData, config));
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/CurrentBCresults.json", "Data")]
+        public void TestQRCompliance()
+        {
+            CastDate currentDate = new CastDate { Time = 1484953200000 };
+            ReportData reportData = TestUtility.PrepareApplicationReportData("ReportGenerator",
+                null, @"Data/CurrentBCresults.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2", currentDate,
+                null, null, null, null, null, null);
+
+            var component = new CustomExpression();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"PARAMS", "QR a"},
+                {"EXPR", "a*100"},
+                {"a","7424"},
+                {"FORMAT", "N1" },
+                {"COMPLIANCE", "true" }
+            };
+            // quality rule 7424 has a compliance score of 0.8 and a grade of 1
+            Assert.AreEqual("80.0", component.Content(reportData, config));
+
+            config.Remove("COMPLIANCE");
+            Assert.AreEqual("100.0", component.Content(reportData, config));
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/CurrentBCTC.json", "Data")]
+        public void TestTCCompliance()
+        {
+            CastDate currentDate = new CastDate { Time = 1484953200000 };
+            ReportData reportData = TestUtility.PrepareApplicationReportData("ReportGenerator",
+                null, @"Data/CurrentBCTC.json", "AED/applications/3/snapshots/6", "PreVersion 1.5.0 sprint 2 shot 2", "V-1.5.0_Sprint 2_2", currentDate,
+                null, null, null, null, null, null);
+
+            var component = new CustomExpression();
+            Dictionary<string, string> config = new Dictionary<string, string>
+            {
+                {"PARAMS", "QR a"},
+                {"EXPR", "a*100"},
+                {"a","61001"},
+                {"FORMAT", "N0" },
+                {"COMPLIANCE", "true" }
+            };
+            // technical criterion 61001 has a compliance score of 0.5 and a grade of 1
+            Assert.AreEqual("50", component.Content(reportData, config));
+
+            config.Remove("COMPLIANCE");
+            Assert.AreEqual("100", component.Content(reportData, config));
+        }
+
+        [TestMethod]
         [DeploymentItem(@"Data/CurrentBCresults.json", "Data")]
         [DeploymentItem(@"Data/BusinessValue.json", "Data")]
         public void TestErrorContent()

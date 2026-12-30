@@ -24,7 +24,8 @@
 					"critical": false
 				},
 				"result": {
-					"grade": 1.9444444444444442
+					"grade": 1.9444444444444442,
+					"score": 0.5
 				},
 				"technologyResults": [
 					{

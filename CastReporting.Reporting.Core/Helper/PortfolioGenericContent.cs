@@ -305,7 +305,7 @@ namespace CastReporting.Reporting.Helper
                         // Need to define methods to get the aggregation of metrics for the different kind of metrics => to do when building the metric lists
                         string _aggregator = metricsAggregated[_metricId];
                         SimpleResult res = MetricsUtility.GetAggregatedMetric(reportData, lastApplicationSnapshots, _metricId, string.Empty, _aggregator, format);
-                        if (res.name == Constants.No_Value) continue;
+                        if (res == null || res.name == Constants.No_Value) continue;
                         if (positionMetrics != -1) _posResults[positionMetrics] = res.name;
                         try
                         {

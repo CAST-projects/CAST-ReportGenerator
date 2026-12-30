@@ -33,7 +33,7 @@
     <Grid  Margin="0" Background="#FF202020" Width="Auto" HorizontalAlignment="Stretch">
         <Grid.RowDefinitions>
             <RowDefinition Height="65"/>
-            <RowDefinition Height="auto" MinHeight="157"/>
+            <RowDefinition Height="auto" MinHeight="192"/>
             <RowDefinition Height="auto" MinHeight="142"/>
             <RowDefinition Height="auto" MinHeight="155"/>
             <RowDefinition Height="auto" MinHeight="200"/>
@@ -44,13 +44,14 @@
         </StackPanel>
 
 
-        <StackPanel Grid.Row="1" VerticalAlignment="Top" Height="146" >
+        <StackPanel Grid.Row="1" VerticalAlignment="Top" Height="181" >
             <Label Content="{x:Static label:Messages.lblTitleApplicationSettings}"  FontSize="16" Foreground="#FF01a5c7" Margin="46,0,40,0"/>
             <Border BorderThickness="0" Background="#FF484d4e" CornerRadius="4" Margin="46,0,46,0" Padding="20, 5, 20, 5">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition/>
                         <RowDefinition Height="60"/>
+                        <RowDefinition Height="35"/>
                     </Grid.RowDefinitions>
 
                     <Grid.ColumnDefinitions>
@@ -94,6 +95,10 @@
                         <ComboBox x:Name="CbLanguage" Grid.Column="0" HorizontalAlignment="Stretch"  Margin="0, 2, 8, 2" ItemsSource="{Binding Cultures}" SelectedItem="{Binding Culture}"  DisplayMemberPath="DisplayName">
                         </ComboBox>
                     </Grid>
+
+                    <Label Content="{x:Static label:Messages.lblParallelRequests}" Grid.Row="2" Grid.Column="0"/>
+                    <ComboBox x:Name="CbParallelRequests" Grid.Row="2" Grid.Column="1" Width="60" HorizontalAlignment="Left" Margin="0,2,0,8"
+                              ItemsSource="{Binding ParallelRequestsChoices}" SelectedItem="{Binding NbParallelRequests}"/>
 
                 </Grid>
             </Border>

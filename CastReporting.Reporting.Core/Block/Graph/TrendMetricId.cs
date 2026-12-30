@@ -30,6 +30,8 @@ namespace CastReporting.Reporting.Block.Graph
             string[] qidList = options.GetOption("QID")?.Split('|');
             string[] sidList = options.GetOption("SID")?.Split('|');
             string[] bidList = options.GetOption("BID")?.Split('|');
+            // with compliance, the BC/TC/QR of QID are displayed with their compliance score (percentage) instead of their grade
+            bool compliance = options.GetBoolOption("COMPLIANCE", false);
 
             // we can add the header only after getting the data, because names are in the data
             var rowData = new List<string>();
@@ -93,7 +95,9 @@ namespace CastReporting.Reporting.Block.Graph
                         {
                             if (!names.Keys.Contains(id)) continue;
                             ApplicationResult res = reportData.SnapshotExplorer.GetQualityIndicatorResults(snapshot.Href, id.Trim())?.FirstOrDefault()?.ApplicationResults?.FirstOrDefault();
-                            string idValue = res?.DetailResult?.Grade?.ToString("N2") ?? Constants.Zero;
+                            string idValue = compliance
+                                ? BusinessCriteriaUtility.GetCompliancePercent(res?.DetailResult?.Score)?.ToString("N1") ?? Constants.Zero
+                                : res?.DetailResult?.Grade?.ToString("N2") ?? Constants.Zero;
                             if (!values.Keys.Contains(id))
                                 values.Add(id, idValue);
                         }

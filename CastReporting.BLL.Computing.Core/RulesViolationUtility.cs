@@ -63,6 +63,7 @@ namespace CastReporting.BLL.Computing
                 {
                     ruleViolationResult.TotalFailed = violationRatio.FailedChecks;
                     ruleViolationResult.TotalChecks = violationRatio.TotalChecks;
+                    ruleViolationResult.Compliance = violationRatio.Ratio;
                 }
 
                 resultByTechnicalCriterias.Add(ruleViolationResult);
@@ -92,7 +93,8 @@ namespace CastReporting.BLL.Computing
                     Name = _.Reference.Name,
                     Grade = _.DetailResult.Grade,
                     TotalChecks = _.RulesViolation.Sum(r => r.DetailResult?.ViolationRatio != null ? r.DetailResult.ViolationRatio.TotalChecks : 0),
-                    TotalFailed = _.RulesViolation.Sum(r => r.DetailResult?.ViolationRatio != null ? r.DetailResult.ViolationRatio.FailedChecks : 0)
+                    TotalFailed = _.RulesViolation.Sum(r => r.DetailResult?.ViolationRatio != null ? r.DetailResult.ViolationRatio.FailedChecks : 0),
+                    Compliance = _.DetailResult.Score
                 })
                 .OrderByDescending(_ => _.TotalFailed)
                 .Take(count)
@@ -151,7 +153,8 @@ namespace CastReporting.BLL.Computing
                 Rule = new RuleDetailsDTO { Name = _.Reference.Name, Key = _.Reference.Key, Critical = _.Reference.Critical.Equals("true") },
                 TotalChecks = _.DetailResult.ViolationRatio.TotalChecks,
                 TotalFailed = _.DetailResult.ViolationRatio.FailedChecks,
-                Grade = _.DetailResult.Grade
+                Grade = _.DetailResult.Grade,
+                Compliance = _.DetailResult.ViolationRatio.Ratio
             })
                 .OrderByDescending(_ => _.TotalFailed)
                 .ToList();
@@ -226,13 +229,13 @@ namespace CastReporting.BLL.Computing
             switch (rulesViolationType)
             {
                 case Constants.RulesViolation.CriticalRulesViolation:
-                    query = query.SelectMany(_ => _.CriticalRulesViolation);
+                    query = query.SelectMany(_ => _.CriticalRulesViolation ?? Enumerable.Empty<ApplicationResult>());
                     break;
                 case Constants.RulesViolation.NonCriticalRulesViolation:
-                    query = query.SelectMany(_ => _.NonCriticalRulesViolation);
+                    query = query.SelectMany(_ => _.NonCriticalRulesViolation ?? Enumerable.Empty<ApplicationResult>());
                     break;
                 default:
-                    query = query.SelectMany(_ => _.CriticalRulesViolation.Union(_.NonCriticalRulesViolation));
+                    query = query.SelectMany(_ => (_.CriticalRulesViolation ?? Enumerable.Empty<ApplicationResult>()).Union(_.NonCriticalRulesViolation ?? Enumerable.Empty<ApplicationResult>()));
                     break;
             }
 

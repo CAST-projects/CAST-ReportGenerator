@@ -39,6 +39,7 @@ namespace CastReporting.Reporting.Block.Table
         {
             string srBusinessCriterias = options != null && options.ContainsKey("PAR") ? options["PAR"] : null;
             bool showNoViolationRules = options.GetOption("NOVIOLATIONS", "true").Equals("true");
+            bool showCompliance = options.GetBoolOption("COMPLIANCE");
 
             int count;
             if (options == null || !options.ContainsKey("COUNT") || !int.TryParse(options["COUNT"], out count))
@@ -62,6 +63,7 @@ namespace CastReporting.Reporting.Block.Table
             //Build result
             List<string> rowData = new List<string>();
             rowData.AddRange(new[] { Labels.Criticality, Labels.Weight, Labels.Grade, Labels.TechnicalCriterion, Labels.RuleName, Labels.ViolCount, Labels.TotalChecks });
+            if (showCompliance) rowData.Add(Labels.ComplianceScorePercent);
 
             var results = RulesViolationUtility.GetNbViolationByRule(reportData.CurrentSnapshot, reportData.RuleExplorer, businessCriteriasIds, count);
             int nbRows = 0;
@@ -80,6 +82,10 @@ namespace CastReporting.Reporting.Block.Table
 
                 rowData.Add(item.TotalFailed?.ToString("N0") ?? Constants.No_Value);
                 rowData.Add(item.TotalChecks?.ToString("N0") ?? Constants.No_Value);
+                if (showCompliance)
+                {
+                    rowData.Add(item.Compliance.HasValue ? item.Compliance.FormatPercent(false) : Constants.No_Value);
+                }
 
                 nbRows++;
             }
@@ -89,7 +95,7 @@ namespace CastReporting.Reporting.Block.Table
                 HasRowHeaders = false,
                 HasColumnHeaders = true,
                 NbRows = nbRows + 1,
-                NbColumns = 7,
+                NbColumns = showCompliance ? 8 : 7,
                 Data = rowData
             };
 

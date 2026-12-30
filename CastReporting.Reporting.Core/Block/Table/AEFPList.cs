@@ -115,11 +115,11 @@ namespace CastReporting.Reporting.Block.Table
                 var exportedList = functions;
                 if (!string.IsNullOrEmpty(type))
                 {
-                    exportedList = exportedList.Where(f => f.ElementType.Contains(type));
+                    exportedList = exportedList.Where(f => f.ElementType != null && f.ElementType.Contains(type));
                 }
                 if (!string.IsNullOrEmpty(status))
                 {
-                    exportedList = exportedList.Where(f => f.ElementType.Contains(status));
+                    exportedList = exportedList.Where(f => f.ElementType != null && f.ElementType.Contains(status));
                 }
                 if (!displayZero)
                 {
