@@ -1,10 +1,14 @@
 using CastReporting.BLL;
 using CastReporting.Domain;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
+using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace CastReporting.UnitTest.BllCore
 {
@@ -397,6 +401,53 @@ namespace CastReporting.UnitTest.BllCore
                 Assert.AreEqual(1, code.Keys.First());
                 Assert.AreEqual("abcd", code[1]);
                 Assert.AreEqual(new string('x', 120) + "(...)", code[2]);
+            }
+        }
+
+        // COBOL declaration of a control character, and characters which must be kept
+        private const string ControlCharLine = "       02 DFHBMPEM PICTURE X VALUE IS '\u0019'.";
+        private const string CleanedControlCharLine = "       02 DFHBMPEM PICTURE X VALUE IS ''.";
+        private const string KeptLine = "\tif (x)\r\n \uD83D\uDE00";
+
+        [TestMethod]
+        public void GetSourceCodeBookmark_RemovesCharactersForbiddenInXml()
+        {
+            _repo.Returns("GetFileContent", new List<string> { ControlCharLine, KeptLine, "a\u0000b\uD83Dc\uFFFF" });
+            using (var bll = Bll())
+            {
+                var code = bll.GetSourceCodeBookmark("DOM", Bookmark(2, 2), 1);
+                CollectionAssert.AreEqual(new[] { CleanedControlCharLine, KeptLine, "abc" }, code.Values.ToArray());
+            }
+        }
+
+        [TestMethod]
+        public void GetSourceCode_RemovesCharactersForbiddenInXml()
+        {
+            _repo.Returns("GetSourceCode", new[] { BllData.Fragment("a", FileHref, 1, 3) });
+            _repo.Returns("GetFileContent", new List<string> { ControlCharLine, KeptLine, new string('z', 119) + "\uD83D\uDE00" + new string('z', 200) });
+            using (var bll = Bll())
+            {
+                var code = bll.GetSourceCode("DOM", "5", "c", 3, true)[0].Item2;
+                Assert.AreEqual(CleanedControlCharLine, code[1]);
+                Assert.AreEqual(KeptLine, code[2]);
+                Assert.AreEqual(new string('z', 119) + "(...)", code[3], "a surrogate pair is not cut in two");
+            }
+        }
+
+        [TestMethod]
+        public void GetSourceCode_LinesCanBeSavedInAWordDocument()
+        {
+            _repo.Returns("GetSourceCode", new[] { BllData.Fragment("a", FileHref, 1, 1) });
+            _repo.Returns("GetFileContent", new List<string> { ControlCharLine });
+            using (var bll = Bll())
+            using (var stream = new MemoryStream())
+            {
+                string line = bll.GetSourceCode("DOM", "5", "c", 1, true)[0].Item2[1];
+                using (var doc = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document))
+                {
+                    doc.AddMainDocumentPart().Document = new W.Document(new W.Body(new W.Paragraph(new W.Run(new W.Text(line)))));
+                }
+                Assert.IsTrue(stream.Length > 0);
             }
         }
 

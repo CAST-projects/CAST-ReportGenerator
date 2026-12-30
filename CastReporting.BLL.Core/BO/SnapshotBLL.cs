@@ -22,6 +22,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using System.Xml;
 using System.Net;
 using System.Threading.Tasks;
 // ReSharper disable AccessToDisposedClosure
@@ -904,6 +906,33 @@ namespace CastReporting.BLL
             }
         }
 
+        /// <summary>
+        /// Makes a line of source code writable in a document: removes the characters forbidden in XML 1.0
+        /// (the source files may contain any control character) and shortens the very long lines.
+        /// </summary>
+        private static string CleanCodeLine(string sourceLine)
+        {
+            StringBuilder clean = new StringBuilder(sourceLine.Length);
+            for (int i = 0; i < sourceLine.Length; i++)
+            {
+                char c = sourceLine[i];
+                if (XmlConvert.IsXmlChar(c))
+                {
+                    clean.Append(c);
+                }
+                else if (i + 1 < sourceLine.Length && XmlConvert.IsXmlSurrogatePair(sourceLine[i + 1], c))
+                {
+                    clean.Append(c).Append(sourceLine[++i]);
+                }
+            }
+
+            // Max number of char in a line is 255 to avoid https://jira.castsoftware.com/browse/REPORTGEN-945
+            if (clean.Length <= 255) return clean.ToString();
+            // don't cut a surrogate pair in two
+            int length = char.IsHighSurrogate(clean[119]) ? 119 : 120;
+            return clean.ToString(0, length) + "(...)";
+        }
+
         public Dictionary<int, string> GetSourceCodeBookmark(string domainId, CodeBookmark bookmark, int offset)
         {
             string siteId = bookmark.CodeFragment.CodeFile.GetSiteId();
@@ -922,9 +951,7 @@ namespace CastReporting.BLL
                 List<string> lines = GetFileContentLines(domainId, siteId, fileId, idx, endLine + offset);
                 for (int i = 0; i <= 2 * offset; i++)
                 {
-                    string line = lines[i].Replace("\u001a", "");
-                    // Max number of char in a line is 255 to avoid https://jira.castsoftware.com/browse/REPORTGEN-945
-                    codeLines.Add(idx, line.Length > 255 ? line.Substring(0, 120) + "(...)" : line);
+                    codeLines.Add(idx, CleanCodeLine(lines[i]));
                     idx++;
                 }
                 return (codeLines.Count == 0) ? null : codeLines;
@@ -962,9 +989,7 @@ namespace CastReporting.BLL
                         List<string> lines = GetFileContentLines(domainId, siteId, fileId, idx, endIdx);
                         foreach (string _line in lines)
                         {
-                            string line = _line.Replace("\u001a", "");
-                            // Max number of char in a line is 255 to avoid https://jira.castsoftware.com/browse/REPORTGEN-945
-                            codeLines.Add(idx, line.Length > 255 ? line.Substring(0, 120) + "(...)" : line);
+                            codeLines.Add(idx, CleanCodeLine(_line));
                             idx++;
                         }
                         codesAndPath.Add(new Tuple<string, Dictionary<int, string>>(_fragment.CodeFile.Name, codeLines));

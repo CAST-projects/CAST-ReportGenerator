@@ -400,7 +400,7 @@ namespace CastReporting.Console
                         }
                         finally
                         {
-                            if (!string.IsNullOrEmpty(tmpReportFile)) File.Delete(tmpReportFile);
+                            DeleteTemporaryFile(tmpReportFile);
                         }
                     }
 
@@ -409,12 +409,13 @@ namespace CastReporting.Console
                 }
                 catch (Exception ex)
                 {
+                    LogHelper.LogError("Report generation failed", ex);
                     help = $"An exception occured : {ex}";
                     return string.Empty;
                 }
                 finally
                 {
-                    if (!string.IsNullOrEmpty(tmpReportFile)) File.Delete(tmpReportFile);
+                    DeleteTemporaryFile(tmpReportFile);
                 }
             }
             else
@@ -577,13 +578,31 @@ namespace CastReporting.Console
                 }
                 catch (Exception ex)
                 {
+                    LogHelper.LogError("Report generation failed", ex);
                     help = $"An exception occured : {ex}";
                     return string.Empty;
                 }
                 finally
                 {
-                    if (!string.IsNullOrEmpty(tmpReportFile)) File.Delete(tmpReportFile);
+                    DeleteTemporaryFile(tmpReportFile);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Deletes a temporary report, in a finally block: a failure must not hide the exception being thrown,
+        /// for example when a document which could not be saved is still open.
+        /// </summary>
+        private static void DeleteTemporaryFile(string tmpReportFile)
+        {
+            if (string.IsNullOrEmpty(tmpReportFile)) return;
+            try
+            {
+                File.Delete(tmpReportFile);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                LogHelper.LogWarn($"The temporary file {tmpReportFile} can't be deleted : {ex.Message}");
             }
         }
 
