@@ -218,48 +218,120 @@ namespace CastReporting.UnitTest.Documents
         }
 
         [TestMethod]
-        public void TestInsertRowVariants()
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        public void TestTableRowsShiftTheOverlappedRows()
         {
             using (var tmp = new DocTempDir())
             {
-                string path = tmp.PathOf("t.xlsx");
-                DocTemplates.CreateXlsx(path, null, Cell("A1", "one"), Cell("A2", "two"), Cell("A3", "three"));
-                using (var doc = SpreadsheetDocument.Open(path, true))
+                string template = tmp.PathOf("t.xlsx");
+                DocTemplates.CreateXlsx(template, (wb, wsp, sd) =>
                 {
-                    var wsp = doc.WorkbookPart.WorksheetParts.Single();
-                    // existing row and nothing to insert: the existing row is returned
-                    var existing = (S.Row)DocData.InvokeStatic(ExcelBuilderType, "InsertRow", 2U, wsp, null, false);
-                    Assert.AreEqual(2U, existing.RowIndex.Value);
-                    Assert.AreEqual(3, wsp.Worksheet.Descendants<S.Row>().Count());
+                    wsp.Worksheet.Append(new S.MergeCells(new S.MergeCell { Reference = "A3:B3" }, new S.MergeCell { Reference = "A1:B1" }));
+                    wsp.Worksheet.Append(new S.Hyperlinks(new S.Hyperlink { Reference = "A3", Location = "x" }));
+                }, Cell("A1", "title"), Cell("A2", "RepGen:" + DocData.GenericTableAlias), Cell("F2", "RepGen:" + DocData.GenericTableAlias), Cell("A3", "after"));
 
-                    // a new empty row is created at the end
-                    var added = (S.Row)DocData.InvokeStatic(ExcelBuilderType, "InsertRow", 10U, wsp, null, true);
-                    Assert.AreEqual(10U, added.RowIndex.Value);
-                    Assert.AreEqual(4, wsp.Worksheet.Descendants<S.Row>().Count());
+                var cells = BuildAndRead(tmp, DocData.WithSnapshot(template), template);
 
-                    // a new empty row is created in the middle (existing index 2 is not free but isNewLastRow is false: it is returned);
-                    // index 5 is free and goes before row 10
-                    var middle = (S.Row)DocData.InvokeStatic(ExcelBuilderType, "InsertRow", 5U, wsp, null, false);
-                    Assert.AreEqual(5U, middle.RowIndex.Value);
-                    CollectionAssert.AreEqual(new[] { 1U, 2U, 3U, 5U, 10U }, wsp.Worksheet.Descendants<S.Row>().Select(r => r.RowIndex.Value).ToArray());
+                // two tables on the same row: the second one is written after the rows of the first one
+                Assert.AreEqual("title", cells["A1"]);
+                Assert.AreEqual("Snapshots", cells["A2"]);
+                int height = cells.Keys.Where(k => k.StartsWith("F")).Count();
+                Assert.AreEqual("Snapshots", cells["F" + (2 + height)]);
+                Assert.AreEqual("after", cells["A" + (3 + 2 * height)]);
+                Assert.IsFalse(Directory.GetFiles(Path.GetDirectoryName(template), "*.sheet.tmp").Any(), "temporary files are deleted");
 
-                    // a row with cells is renumbered to the requested index
-                    var toInsert = new S.Row(new S.Cell { CellReference = "A1" }, new S.Cell { CellReference = "B1" }) { RowIndex = 1U };
-                    var inserted = (S.Row)DocData.InvokeStatic(ExcelBuilderType, "InsertRow", 7U, wsp, toInsert, false);
-                    Assert.AreEqual(7U, inserted.RowIndex.Value);
-                    CollectionAssert.AreEqual(new[] { "A7", "B7" }, inserted.Elements<S.Cell>().Select(c => c.CellReference.Value).ToArray());
-
-                    // inserting on an existing index shifts the following rows and their merged cells and hyperlinks
-                    wsp.Worksheet.Append(new S.MergeCells(new S.MergeCell { Reference = "A3:B3" }, new S.MergeCell { Reference = "A1:A2" }, new S.MergeCell { Reference = "A5:C10" }));
-                    wsp.Worksheet.Append(new S.Hyperlinks(new S.Hyperlink { Reference = "A3", Location = "x" }, new S.Hyperlink { Reference = "A1", Location = "y" }, new S.Hyperlink { Reference = "Zz", Location = "z" }));
-                    var newRow = new S.Row(new S.Cell { CellReference = "A3" }) { RowIndex = 3U };
-                    DocData.InvokeStatic(ExcelBuilderType, "InsertRow", 3U, wsp, newRow, false);
-                    CollectionAssert.AreEqual(new[] { 1U, 2U, 3U, 4U, 6U, 8U, 11U }, wsp.Worksheet.Descendants<S.Row>().Select(r => r.RowIndex.Value).ToArray());
-                    var merges = wsp.Worksheet.Descendants<S.MergeCell>().Select(m => m.Reference.Value).ToArray();
-                    CollectionAssert.AreEqual(new[] { "A4:B4", "A1:A2", "A6:C11" }, merges);
-                    var links = wsp.Worksheet.Descendants<S.Hyperlink>().Select(h => h.Reference.Value).ToArray();
-                    CollectionAssert.AreEqual(new[] { "A4", "A1", "Zz" }, links);
+                using (var doc = SpreadsheetDocument.Open(tmp.PathOf("final.xlsx"), false))
+                {
+                    var worksheet = doc.WorkbookPart.WorksheetParts.Single().Worksheet;
+                    var indexes = worksheet.Descendants<S.Row>().Select(r => r.RowIndex.Value).ToArray();
+                    CollectionAssert.AreEqual(Enumerable.Range(1, indexes.Length).Select(i => (uint)i).ToArray(), indexes);
+                    string after = (3 + 2 * height).ToString();
+                    CollectionAssert.AreEqual(new[] { "A" + after + ":B" + after, "A1:B1" }, worksheet.Descendants<S.MergeCell>().Select(m => m.Reference.Value).ToArray());
+                    Assert.AreEqual("A" + after, worksheet.Descendants<S.Hyperlink>().Single().Reference.Value);
                 }
+            }
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        public void TestTableExceedingTheRowsOfASheetGoesOnInOtherSheets()
+        {
+            const string manyRows = "RepGen:TABLE;GENERIC_TABLE;COL1=SNAPSHOTS,ROW1=METRICS,METRICS=60014|60017|60013,SNAPSHOTS=CURRENT";
+            var limit = ExcelBuilderType.GetField("_maxRowsPerSheet", BindingFlags.NonPublic | BindingFlags.Static);
+            using (var tmp = new DocTempDir())
+            {
+                string template = tmp.PathOf("t.xlsx");
+                DocTemplates.CreateXlsx(template, null, Cell("A1", "title"), Cell("A2", manyRows), Cell("A3", "after"));
+                var whole = BuildAndRead(tmp, DocData.WithSnapshot(template), template);
+                // header and one row by metric, from the second row
+                var table = Enumerable.Range(2, 4).Select(i => whole["A" + i]).ToList();
+
+                File.Delete(tmp.PathOf("final.xlsx"));
+                object previousLimit = limit.GetValue(null);
+                limit.SetValue(null, 5); // the title and "after" leave room for 2 rows of the table
+                try
+                {
+                    BuildAndRead(tmp, DocData.WithSnapshot(template), template);
+                }
+                finally
+                {
+                    limit.SetValue(null, previousLimit);
+                }
+
+                using (var doc = SpreadsheetDocument.Open(tmp.PathOf("final.xlsx"), false))
+                {
+                    var sheets = doc.WorkbookPart.Workbook.Sheets.Elements<S.Sheet>().ToList();
+                    Assert.AreEqual(2, sheets.Count);
+                    var written = new List<string>();
+                    for (int i = 0; i < sheets.Count; i++)
+                    {
+                        if (i > 0) Assert.AreEqual(sheets[0].Name.Value + " (" + (i + 1) + ")", sheets[i].Name.Value);
+                        var rows = ((WorksheetPart)doc.WorkbookPart.GetPartById(sheets[i].Id)).Worksheet.Descendants<S.Row>().ToList();
+                        CollectionAssert.AreEqual(Enumerable.Range(1, rows.Count).Select(n => (uint)n).ToArray(), rows.Select(r => r.RowIndex.Value).ToArray());
+                        Assert.AreEqual(i == 0 ? 5 : 4, rows.Count, "no row after the limit");
+                        var firstCells = rows.Select(r => r.Elements<S.Cell>().FirstOrDefault()?.CellValue?.Text).ToList();
+                        if (i == 0)
+                        {
+                            written.AddRange(firstCells.Skip(1).Take(2));
+                            Assert.AreEqual("A5", rows[4].Elements<S.Cell>().Single().CellReference.Value, "the cell below the table has moved down");
+                        }
+                        else
+                        {
+                            // each continuation sheet repeats the title and the headers of the table
+                            Assert.AreEqual(table[0], firstCells[1]);
+                            written.AddRange(firstCells.Skip(2));
+                        }
+                    }
+                    CollectionAssert.AreEqual(table, written);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void TestColumnNames()
+        {
+            foreach (var pair in new[] { Tuple.Create(1, "A"), Tuple.Create(26, "Z"), Tuple.Create(27, "AA"), Tuple.Create(28, "AB"), Tuple.Create(53, "BA"), Tuple.Create(702, "ZZ"), Tuple.Create(16384, "XFD") })
+            {
+                Assert.AreEqual(pair.Item2, DocData.InvokeStatic(ExcelBuilderType, "GetColumnLetters", pair.Item1));
+                Assert.AreEqual(pair.Item1, DocData.InvokeStatic(ExcelBuilderType, "GetColumnNumber", pair.Item2));
+            }
+        }
+
+        [TestMethod]
+        [DeploymentItem(@"Data/Sample1Current.json", "Data")]
+        public void TestTableStartingAfterColumnZ()
+        {
+            using (var tmp = new DocTempDir())
+            {
+                string template = tmp.PathOf("t.xlsx");
+                DocTemplates.CreateXlsx(template, null, Cell("AA2", "RepGen:" + DocData.GenericTableAlias));
+
+                var cells = BuildAndRead(tmp, DocData.WithSnapshot(template), template);
+
+                Assert.AreEqual("Snapshots", cells["AA2"]);
+                Assert.AreEqual("Efficiency", cells["AB2"]);
+                Assert.AreEqual("Total Quality Index", cells["AC2"]);
+                Assert.AreEqual("2.59", cells["AB3"]);
             }
         }
 
@@ -285,8 +357,8 @@ namespace CastReporting.UnitTest.Documents
                 using (var doc = SpreadsheetDocument.Open(path, true))
                 {
                     var wsp = doc.WorkbookPart.WorksheetParts.Single();
-                    DocData.InvokeStatic(ExcelBuilderType, "UpdateMergedCellReferences", wsp, 2U, true);
-                    DocData.InvokeStatic(ExcelBuilderType, "UpdateHyperlinkReferences", wsp, 2U, true);
+                    DocData.InvokeStatic(ExcelBuilderType, "UpdateMergedCellReferences", wsp, 2U, true, 1U);
+                    DocData.InvokeStatic(ExcelBuilderType, "UpdateHyperlinkReferences", wsp, 2U, true, 1U);
                     CollectionAssert.AreEqual(new[] { "A1:A4", "A3:B5", "A1:B1" }, wsp.Worksheet.Descendants<S.MergeCell>().Select(m => m.Reference.Value).ToArray());
                     Assert.AreEqual("A3,Q,A1", string.Join(",", wsp.Worksheet.Descendants<S.Hyperlink>().Select(h => h.Reference.Value).ToArray()));
                 }
@@ -308,7 +380,7 @@ namespace CastReporting.UnitTest.Documents
                 using (var doc = SpreadsheetDocument.Open(path, true))
                 {
                     var wsp = doc.WorkbookPart.WorksheetParts.Single();
-                    DocData.InvokeStatic(ExcelBuilderType, "UpdateHyperlinkReferences", wsp, 2U, true);
+                    DocData.InvokeStatic(ExcelBuilderType, "UpdateHyperlinkReferences", wsp, 2U, true, 1U);
                     Assert.AreEqual("A3", string.Join(",", wsp.Worksheet.Descendants<S.Hyperlink>().Select(h => h.Reference.Value).ToArray()));
                 }
             }
@@ -328,11 +400,11 @@ namespace CastReporting.UnitTest.Documents
                 {
                     var wsp = doc.WorkbookPart.WorksheetParts.Single();
                     // no merged cells: nothing happens
-                    DocData.InvokeStatic(ExcelBuilderType, "UpdateMergedCellReferences", wsp, 2U, true);
-                    DocData.InvokeStatic(ExcelBuilderType, "UpdateHyperlinkReferences", wsp, 2U, true);
+                    DocData.InvokeStatic(ExcelBuilderType, "UpdateMergedCellReferences", wsp, 2U, true, 1U);
+                    DocData.InvokeStatic(ExcelBuilderType, "UpdateHyperlinkReferences", wsp, 2U, true, 1U);
                     Assert.AreEqual(0, wsp.Worksheet.Descendants<S.Hyperlinks>().Count());
                     // no hyperlink at all: nothing happens
-                    DocData.InvokeStatic(ExcelBuilderType, "UpdateHyperlinkReferences", wsp, 2U, true);
+                    DocData.InvokeStatic(ExcelBuilderType, "UpdateHyperlinkReferences", wsp, 2U, true, 1U);
                 }
             }
         }

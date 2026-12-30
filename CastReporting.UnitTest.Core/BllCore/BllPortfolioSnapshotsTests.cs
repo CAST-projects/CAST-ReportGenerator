@@ -1,9 +1,11 @@
 using CastReporting.BLL;
 using CastReporting.Domain;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Threading;
 
 namespace CastReporting.UnitTest.BllCore
 {
@@ -198,6 +200,113 @@ namespace CastReporting.UnitTest.BllCore
         public void SetComplexity_NoSnapshots_Empty()
         {
             using (var bll = Bll(_cnx)) Assert.AreEqual(0, bll.SetComplexity().Count);
+        }
+
+        // ---------------------------------------------------------------- parallel loading
+
+        private static Snapshot[] Snaps(int count)
+        {
+            return Enumerable.Range(1, count).Select(i => BllData.Snap("DOM/applications/1/snapshots/" + i)).ToArray();
+        }
+
+        [TestMethod]
+        public void SetModules_RequestsAreSentInParallel_WithinTheLimit()
+        {
+            int running = 0, maximum = 0;
+            object sync = new object();
+            _repo.On("GetModules", a =>
+            {
+                lock (sync) maximum = Math.Max(maximum, ++running);
+                Thread.Sleep(30);
+                lock (sync) running--;
+                return new List<CastReporting.Domain.Module> { new CastReporting.Domain.Module { Name = (string)a[0] } };
+            });
+            var snaps = Snaps(12);
+            int limit = BaseBLL.ParallelRequests;
+            BaseBLL.ParallelRequests = 3;
+            try
+            {
+                using (var bll = Bll(_cnx, snaps)) Assert.AreEqual(0, bll.SetModules().Count);
+            }
+            finally
+            {
+                BaseBLL.ParallelRequests = limit;
+            }
+            Assert.IsTrue(maximum > 1 && maximum <= 3, "requests running at the same time: " + maximum);
+            Assert.IsTrue(snaps.All(s => s.Modules.Single().Name == s.Href), "each snapshot gets its own answer");
+        }
+
+        [TestMethod]
+        public void SetModules_IgnoredSnapshotsAreListedInTheirOrder()
+        {
+            _repo.On("GetModules", a =>
+            {
+                string href = (string)a[0];
+                if (href.EndsWith("/2")) { Thread.Sleep(50); throw new WebException("slow"); }
+                if (href.EndsWith("/5")) throw new WebException("fast");
+                return new List<CastReporting.Domain.Module>();
+            });
+            var snaps = Snaps(6);
+            using (var bll = Bll(_cnx, snaps))
+                CollectionAssert.AreEqual(new[] { snaps[1].Href, snaps[4].Href }, bll.SetModules().ToArray());
+        }
+
+        [TestMethod]
+        public void SetModules_OtherExceptionsAreNotWrapped()
+        {
+            _repo.Throws("GetModules", new InvalidOperationException("unexpected"));
+            using (var bll = Bll(_cnx, Snaps(3)))
+                Assert.ThrowsException<InvalidOperationException>(() => bll.SetModules());
+        }
+
+        [TestMethod]
+        public void SetQualityIndicators_AFailedViolationRequestDoesNotStopTheOthers()
+        {
+            // new objects for each snapshot: the violations are stored on them
+            _repo.On("GetResultsQualityIndicators", a => new[] { BllData.Res(null, BllData.AppRes("business-criteria", 60011)) });
+            var snaps = Snaps(2);
+            _repo.On("GetRulesViolations", a =>
+            {
+                if ((string)a[0] == snaps[0].Href && (string)a[1] == "cc") throw new WebException("x");
+                return new[] { BllData.Res(null, BllData.AppRes("quality-rules", 1)) };
+            });
+            using (var bll = Bll(_cnx, snaps))
+                CollectionAssert.AreEqual(new[] { snaps[0].Href }, bll.SetQualityIndicators().ToArray());
+            Assert.IsNull(snaps[0].BusinessCriteriaResults.Single().CriticalRulesViolation);
+            Assert.IsNotNull(snaps[0].BusinessCriteriaResults.Single().NonCriticalRulesViolation);
+            Assert.IsNotNull(snaps[1].BusinessCriteriaResults.Single().CriticalRulesViolation);
+        }
+
+        [TestMethod]
+        public void SetConfigurationBusinessCriterias_AFailedDetailKeepsTheListOfItsSnapshotOnly()
+        {
+            var snaps = Snaps(2);
+            _repo.On("GetConfBusinessCriteriaBySnapshot", a => new[] { new QIBusinessCriteria { HRef = a[1] + "/a" }, new QIBusinessCriteria { HRef = a[1] + "/b" } });
+            _repo.On("GetConfBusinessCriteria", a =>
+            {
+                if ((string)a[0] == "1/b") throw new WebException("x");
+                return new QIBusinessCriteria { HRef = (string)a[0], Name = "full " + a[0] };
+            });
+            using (var bll = Bll(_cnx, snaps))
+                CollectionAssert.AreEqual(new[] { snaps[0].Href }, bll.SetConfigurationBusinessCriterias().ToArray());
+            Assert.IsTrue(snaps[0].QIBusinessCriterias.All(q => q.Name == null), "no partial detail");
+            CollectionAssert.AreEqual(new[] { "full 2/a", "full 2/b" }, snaps[1].QIBusinessCriterias.Select(q => q.Name).ToArray());
+        }
+
+        [TestMethod]
+        public void SetComplexity_ResultsKeepTheOrderOfTheDistributions()
+        {
+            var values = (int[])Enum.GetValues(typeof(Constants.QualityDistribution));
+            // the first distributions are the slowest to answer
+            _repo.On("GetComplexityIndicators", a =>
+            {
+                int position = Array.IndexOf(values, int.Parse((string)a[1]));
+                Thread.Sleep((values.Length - position) * 5);
+                return new[] { BllData.Res(null, BllData.AppRes("quality-distributions", position)) };
+            });
+            var snap = BllData.Snap("S/1");
+            using (var bll = Bll(_cnx, snap)) bll.SetComplexity();
+            CollectionAssert.AreEqual(Enumerable.Range(0, values.Length).ToArray(), snap.CostComplexityResults.Select(r => r.Reference.Key).ToArray());
         }
 
         [TestMethod]

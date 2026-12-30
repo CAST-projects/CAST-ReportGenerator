@@ -33,23 +33,12 @@ namespace CastReporting.BLL
         /// <returns></returns>
         public List<string> SetSnapshots()
         {
-            List<string> ignoreApps = new List<string>();
-            var castRepsitory = GetRepository();
-            if (!Applications.Any()) return ignoreApps;
-            foreach (Application app in Applications)
+            var castRepsitory = GetRepository(); // create the repository before going parallel
+            return RunForEach(Applications, _ => _.Name, app =>
             {
-                try
-                {
-                    app.Snapshots = castRepsitory.GetSnapshotsByApplication(app.Href);
-                    app.Systems = castRepsitory.GetSystemsByApplication(app.Href);
-                }
-                catch (WebException webEx)
-                {
-                    LogHelper.LogInfo(webEx.Message);
-                    ignoreApps.Add(app.Name);
-                }
-            }
-            return ignoreApps;
+                app.Snapshots = castRepsitory.GetSnapshotsByApplication(app.Href);
+                app.Systems = castRepsitory.GetSystemsByApplication(app.Href);
+            });
         }
 
         /// <summary>
@@ -57,23 +46,10 @@ namespace CastReporting.BLL
         /// </summary>
         public List<string> SetQualityIndicators()
         {
-            List<string> ignoreApps = new List<string>();
             const string strBusinessCriterias = "business-criteria";
-            if (Applications.Any())
-            {
-                foreach (Application app in Applications)
-                {
-                    try
-                    {
-                        app.BusinessCriteriaResults = GetRepository().GetResultsQualityIndicators(app.Href, strBusinessCriterias, "$all", string.Empty, string.Empty)?.ToList();
-                    }
-                    catch (WebException ex)
-                    {
-                        LogHelper.LogInfo(ex.Message);
-                        ignoreApps.Add(app.Name);
-                    }
-                }
-            }
+            var castRepsitory = GetRepository();
+            List<string> ignoreApps = RunForEach(Applications, _ => _.Name, app =>
+                app.BusinessCriteriaResults = castRepsitory.GetResultsQualityIndicators(app.Href, strBusinessCriterias, "$all", string.Empty, string.Empty)?.ToList());
 
             if (!Applications.Any()) return ignoreApps;
             {
@@ -105,42 +81,30 @@ namespace CastReporting.BLL
         /// </summary>
         public List<string> SetSizingMeasure()
         {
-            List<string> ignoreApps = new List<string>();
             var castRepsitory = GetRepository();
-            if (Applications.Any())
+            List<string> ignoreApps = RunForEach(Applications, _ => _.Name, app =>
             {
-                foreach (Application app in Applications)
+                try
                 {
-                    try
+                    if (VersionUtil.IsAdgVersion82Compliant(app.AdgVersion))
                     {
-                        try
-                        {
-                            if (VersionUtil.IsAdgVersion82Compliant(app.AdgVersion))
-                            {
-                                const string strSizingMeasures = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics,violation-statistics";
-                                app.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(app.Href, strSizingMeasures, "$all", string.Empty, string.Empty)?.ToList();
-                            }
-                            else
-                            {
-                                const string strSizingMeasureOld = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics";
-                                app.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(app.Href, strSizingMeasureOld, "$all", string.Empty, string.Empty)?.ToList();
-                            }
+                        const string strSizingMeasures = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics,violation-statistics";
+                        app.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(app.Href, strSizingMeasures, "$all", string.Empty, string.Empty)?.ToList();
+                    }
+                    else
+                    {
+                        const string strSizingMeasureOld = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics";
+                        app.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(app.Href, strSizingMeasureOld, "$all", string.Empty, string.Empty)?.ToList();
+                    }
 
-                        }
-                        catch (WebException ex)
-                        {
-                            LogHelper.LogInfo(ex.Message);
-                            const string strSizingMeasureOld = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics";
-                            app.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(app.Href, strSizingMeasureOld, "$all", string.Empty, string.Empty)?.ToList();
-                        }
-                    }
-                    catch (WebException ex)
-                    {
-                        LogHelper.LogInfo(ex.Message);
-                        ignoreApps.Add(app.Name);
-                    }
                 }
-            }
+                catch (WebException ex)
+                {
+                    LogHelper.LogInfo(ex.Message);
+                    const string strSizingMeasureOld = "technical-size-measures,run-time-statistics,technical-debt-statistics,functional-weight-measures,critical-violation-statistics";
+                    app.SizingMeasuresResults = castRepsitory.GetResultsSizingMeasures(app.Href, strSizingMeasureOld, "$all", string.Empty, string.Empty)?.ToList();
+                }
+            });
 
             if (!Applications.Any()) return ignoreApps;
             {

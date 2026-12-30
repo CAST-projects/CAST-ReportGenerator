@@ -13,6 +13,7 @@
  * limitations under the License.
  *
  */
+using Cast.Util.Log;
 using CastReporting.Domain;
 using CastReporting.Mediation;
 using CastReporting.Mediation.Interfaces;
@@ -23,6 +24,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
 
@@ -65,8 +67,28 @@ namespace CastReporting.BLL
         }
 
         /// <summary>
-        /// 
+        /// Runs the action for each item in parallel. An item failing with a WebException does not stop the others:
+        /// the keys of the failed items are returned, in the order of the items.
+        /// The repository must have been created before.
         /// </summary>
+        protected static List<string> RunForEach<T>(IList<T> items, Func<T, string> key, Action<T> action)
+        {
+            bool[] failed = new bool[items.Count];
+            RunInParallel(Enumerable.Range(0, items.Count), i =>
+            {
+                try
+                {
+                    action(items[i]);
+                }
+                catch (WebException ex)
+                {
+                    LogHelper.LogInfo(ex.Message);
+                    failed[i] = true;
+                }
+            });
+            return items.Where((item, i) => failed[i]).Select(key).Distinct().ToList();
+        }
+
         /// <summary>
         /// Cache key of a repository. WSConnection.GetHashCode() only relies on the url, so the
         /// credentials must be part of the key: otherwise changing the user, the password or the
